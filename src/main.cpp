@@ -544,8 +544,8 @@ int main(int argc, const char** argv) {
   configFile = ResolveConfigFilename(configFile);
   config->LoadFile(configFile.c_str());
 
-  // Initialize localization using saved language preference (default: "en")
-  Localization::GetInstance().Load(config->Get("locale_language", "en"));
+  // Initialize localization using saved language preference (default: "pt")
+  Localization::GetInstance().Load(config->Get("locale_language", "pt"));
 
   Initialize(*config);
 

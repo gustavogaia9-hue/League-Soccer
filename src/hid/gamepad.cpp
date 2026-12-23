@@ -165,8 +165,8 @@ void HIDGamepad::LoadConfig() {
       controllerMapping[i] = defaultButton;
   }
 
-  preset = controlpresets::GamepadPresetFromInt(
-      GetConfiguration()->GetInt((ConfigPrefix() + "preset").c_str(), 0));
+  preset = controlpresets::GamepadPresetFromInt(GetConfiguration()->GetInt(
+      (ConfigPrefix() + "preset").c_str(), static_cast<int>(controlpresets::GamepadPreset::Fifa)));
   invertVertical = GetConfiguration()->GetBool((ConfigPrefix() + "invert_vertical").c_str(), false);
   stickDeadzone = controlpresets::ClampStickDeadzone(GetConfiguration()->GetReal(
       (ConfigPrefix() + "stick_deadzone").c_str(), controlpresets::kDefaultStickDeadzone));

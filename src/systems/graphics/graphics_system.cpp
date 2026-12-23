@@ -31,7 +31,7 @@ void GraphicsSystem::Initialize(const Properties& config) {
   width = config.GetInt("context_x", 1280);
   height = config.GetInt("context_y", 720);
   bpp = config.GetInt("context_bpp", 32);
-  bool fullscreen = config.GetBool("context_fullscreen", false);
+  bool fullscreen = config.GetBool("context_fullscreen", true);
   renderer3DTask->Run();
 
   boost::intrusive_ptr<Renderer3DMessage_CreateContext> createContext(

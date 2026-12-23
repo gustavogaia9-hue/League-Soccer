@@ -2308,7 +2308,7 @@ GraphicsPage::GraphicsPage(Gui2WindowManager* windowManager, const Gui2PageData&
   int col = 0;
 
   bool fullscreen =
-      (GetConfiguration()->Get("context_fullscreen", "false").compare("true") == 0) ? true : false;
+      (GetConfiguration()->Get("context_fullscreen", "true").compare("true") == 0) ? true : false;
 
   for (unsigned int i = 0; i < resolutions.size(); i++) {
     std::string fullscreenString = "";

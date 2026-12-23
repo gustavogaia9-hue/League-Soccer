@@ -85,7 +85,7 @@ protected:
   int deviceIndex;
   int gamepadID;
   std::string legacyIdentifier;
-  controlpresets::GamepadPreset preset = controlpresets::GamepadPreset::Pes;
+  controlpresets::GamepadPreset preset = controlpresets::GamepadPreset::Fifa;
   bool invertVertical = false;
   float stickDeadzone = controlpresets::kDefaultStickDeadzone;
   float rumbleStrength = 1.0f;
