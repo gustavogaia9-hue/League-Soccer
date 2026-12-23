@@ -1,0 +1,67 @@
+name: Build Windows (League-Soccer FC 27)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows Release (.exe + DLLs)
+    runs-on: windows-latest
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}\vcpkg
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg $env:VCPKG_ROOT
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.VCPKG_ROOT }}/downloads
+            ${{ github.workspace }}/build-win/vcpkg_installed
+          key: vcpkg-win-${{ hashFiles('vcpkg.json') }}-${{ env.VCPKG_DEFAULT_TRIPLET }}
+          restore-keys: |
+            vcpkg-win-${{ hashFiles('vcpkg.json') }}-
+            vcpkg-win-
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S . -B build-win `
+            -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET="$env:VCPKG_DEFAULT_TRIPLET"
+
+      - name: Build (Release)
+        shell: pwsh
+        run: cmake --build build-win --config Release --parallel 4
+
+      - name: Package runnable Windows build into dist/
+        shell: pwsh
+        run: |
+          .\scripts\package_windows.ps1 `
+            -BuildDir "build-win\Release" `
+            -OutDir "dist\windows-x64" `
+            -VcpkgRoot $env:VCPKG_ROOT `
+            -Triplet $env:VCPKG_DEFAULT_TRIPLET `
+            -RepoRoot $env:GITHUB_WORKSPACE
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LeagueSoccer-FC27-Windows
+          path: dist/windows-x64/
+          if-no-files-found: error
