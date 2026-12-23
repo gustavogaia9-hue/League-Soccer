@@ -1,0 +1,10 @@
+FC 27 -> League-Soccer Import Report
+====================================
+Output DB: data/databases/default/database.sqlite
+Total leagues imported: 50
+Total clubs imported: 712 (Brasil Serie A+B: 40, Rest of World: 672)
+Total players imported: 19220 (Brasil Serie A+B: 1313, Rest of World: 17907)
+Skipped generic 'Liga do Brasil' clubs from global zip: 1
+Skipped women's leagues (to keep men's career transfer market consistent): 14
+Skipped clubs with <11 players: 1
+Players with defaulted height/weight (1.80m / 75.0kg): 19220
