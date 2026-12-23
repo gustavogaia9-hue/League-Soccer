@@ -15,15 +15,20 @@ const char* kSelectorFallbackImage = "media/menu/league.png";
 constexpr unsigned long kMenuSmokeAdvanceDelay_ms = 250;
 
 std::string ResolveDatabaseImage(const std::string& relativePath) {
+  if (relativePath.empty())
+    return kSelectorFallbackImage;
+
   std::filesystem::path imageRoot = "databases/default";
   if (!GetActiveSaveDirectory().empty())
     imageRoot = std::filesystem::path("saves") / GetActiveSaveDirectory();
 
   std::filesystem::path imagePath = imageRoot / relativePath;
-  if (!std::filesystem::exists(imagePath) &&
+  if (!std::filesystem::is_regular_file(imagePath) &&
       imageRoot != std::filesystem::path("databases/default")) {
     imagePath = std::filesystem::path("databases/default") / relativePath;
   }
+  if (!std::filesystem::is_regular_file(imagePath))
+    return kSelectorFallbackImage;
   return imagePath.generic_string();
 }
 
@@ -59,7 +64,7 @@ int AddCompetitions(Gui2IconSelector* selector) {
     std::string logo_url = result->data.at(r).at(2).c_str();
 
     std::string logoPath = ResolveDatabaseImage(logo_url);
-    if (!std::filesystem::exists(logoPath))
+    if (!std::filesystem::is_regular_file(logoPath))
       logoPath = kSelectorFallbackImage;
     selector->AddEntry(int_to_str(id), name, logoPath);
     competitionCount++;
@@ -89,7 +94,7 @@ int AddTeams(Gui2IconSelector* selector, const std::string& competition_id) {
     std::string logo_url = result->data.at(r).at(2).c_str();
 
     std::string logoPath = ResolveDatabaseImage(logo_url);
-    if (!std::filesystem::exists(logoPath))
+    if (!std::filesystem::is_regular_file(logoPath))
       logoPath = kSelectorFallbackImage;
     selector->AddEntry(int_to_str(id), name, logoPath);
     teamCount++;
