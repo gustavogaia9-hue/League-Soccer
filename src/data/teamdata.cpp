@@ -441,7 +441,14 @@ PlayerData* TeamData::GetPlayerDataByDatabaseID(int id) {
   return playerData.at(index).get();
 }
 
-void TeamData::SaveLineup() {}
+void TeamData::SaveLineup() {
+  if (!GetDB())
+    return;
+  for (unsigned int i = 0; i < playerData.size(); i++) {
+    GetDB()->Query("UPDATE players SET formationorder = " + int_to_str(i) +
+                   " WHERE id = " + int_to_str(playerData.at(i)->GetDatabaseID()) + ";");
+  }
+}
 
 void TeamData::SaveTactics() {
   const map_Properties* userPropMap = tactics.userProperties.GetProperties();

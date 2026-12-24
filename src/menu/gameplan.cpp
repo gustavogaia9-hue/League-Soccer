@@ -11,7 +11,15 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
   teamID = pageData.properties->GetInt("teamID", 0);
 
   constexpr float xOffset = 32.5f;
-  teamData = GetGameTask()->GetMatch()->GetTeam(teamID)->GetTeamData();
+  Match* match = GetGameTask()->GetMatch();
+  if (match) {
+    teamData = match->GetTeam(teamID)->GetTeamData();
+  } else {
+    const int dbID =
+        pageData.properties->GetInt("teamDatabaseID", GetConfiguration()->GetInt("match_team1", 1));
+    ownedTeamData = std::make_unique<TeamData>(dbID);
+    teamData = ownedTeamData.get();
+  }
 
   Gui2Frame* frame = new Gui2Frame(windowManager, "gameplan_frame", xOffset, 10, 35, 82, true);
   this->AddView(frame);
@@ -36,9 +44,6 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
   buttonLineup->sig_OnClick.connect([this](...) { GoLineupMenu(); });
   buttonTactics->sig_OnClick.connect([this](...) { GoTacticsMenu(); });
 
-  if (IsReleaseVersion()) {
-    buttonLineup->SetActive(false);
-  }
   // "Formation" has no handler (dead button); keep it visibly disabled in every
   // build so it never reads as actionable.
   buttonFormation->SetActive(false);
@@ -59,7 +64,7 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
   grid->UpdateLayout(0.0);
   grid->Show();
 
-  buttonTactics->SetFocus();
+  buttonLineup->SetFocus();
 
   this->Show();
 
@@ -94,7 +99,7 @@ void GamePlanPage::Reactivate() {
   gridNav->Show();
   // Restore keyboard/gamepad focus after returning from a sub-menu, otherwise
   // navigation can be left dangling.
-  buttonTactics->SetFocus();
+  buttonLineup->SetFocus();
 }
 
 Vector3 GamePlanPage::GetButtonColor(int id) {
@@ -115,10 +120,12 @@ void GamePlanPage::GoLineupMenu() {
 
   const auto& playerData = teamData->GetPlayerData();
   for (unsigned int i = 0; i < playerData.size(); i++) {
-    std::string role = "[" + playerData.at(i)->GetRoleName() + "]";
+    std::string slotTag = (i < 11) ? GetRoleName(teamData->GetFormationEntry(i).role) : "SUB";
+    std::string role = "[" + slotTag + "|" + playerData.at(i)->GetRoleName() + "]";
     std::string name = playerData.at(i)->GetLastName();
+    std::string ovr = "OVR " + int_to_str(playerData.at(i)->GetOverallRating());
     std::string cond = playerData.at(i)->GetConditionSymbol();
-    std::string label = role + " " + name + "  " + cond;
+    std::string label = role + " " + name + " (" + ovr + ") " + cond;
     Vector3 color = GetButtonColor(i);
     Gui2Button* button = lineupMenu->AddButton(
         "playerbutton_id" + int_to_str(playerData.at(i)->GetDatabaseID()), label, i, 0, color);
@@ -157,6 +164,9 @@ void GamePlanPage::LineupMenuOnClick(Gui2Button* button) {
     int id2 = atoi(
         button->GetName().substr(button->GetName().rfind("id") + 2, std::string::npos).c_str());
     teamData->SwitchPlayers(id1, id2);
+    if (GetGameTask()->GetMatch()) {
+      GetGameTask()->GetMatch()->GetTeam(teamID)->ApplySubstitution(id1, id2);
+    }
   }
 }
 

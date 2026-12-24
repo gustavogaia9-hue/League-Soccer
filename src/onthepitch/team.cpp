@@ -59,6 +59,9 @@ void Team::Exit() {
 
 void Team::InitPlayers(boost::intrusive_ptr<Node> fullbodyNode,
                        std::map<Vector3, Vector3>& colorCoords) {
+  cachedFullbodyNode = fullbodyNode;
+  cachedColorCoords = colorCoords;
+
   // first, load 1 instance of a player
 
   Log(e_Notice, "Team", "InitPlayers", "Loading player template instance");
@@ -102,6 +105,56 @@ void Team::InitPlayers(boost::intrusive_ptr<Node> fullbodyNode,
   }
 
   designatedTeamPossessionPlayer = players.at(0).get();
+}
+
+void Team::ApplySubstitution(int databaseID1, int databaseID2) {
+  int idx1 = -1;
+  int idx2 = -1;
+  for (int i = 0; i < static_cast<int>(players.size()); i++) {
+    if (players.at(i)->GetPlayerData()->GetDatabaseID() == databaseID1)
+      idx1 = i;
+    if (players.at(i)->GetPlayerData()->GetDatabaseID() == databaseID2)
+      idx2 = i;
+  }
+  if (idx1 == -1 || idx2 == -1 || idx1 == idx2)
+    return;
+  if (idx1 > idx2)
+    std::swap(idx1, idx2);
+
+  if (idx1 < activePlayerCount && idx2 < activePlayerCount) {
+    std::swap(players.at(idx1), players.at(idx2));
+    players.at(idx1)->SetDynamicFormationEntry(teamData->GetFormationEntry(idx1));
+    players.at(idx2)->SetDynamicFormationEntry(teamData->GetFormationEntry(idx2));
+  } else if (idx1 < activePlayerCount && idx2 >= activePlayerCount) {
+    Player* subbedOff = players.at(idx1).get();
+    Player* subbedOn = players.at(idx2).get();
+    const Vector3 fieldPos = subbedOff->GetPosition();
+    const bool wasDesignated = (designatedTeamPossessionPlayer == subbedOff);
+
+    subbedOff->Deactivate();
+    std::swap(players.at(idx1), players.at(idx2));
+
+    std::string kitFilename;
+    if (teamData->GetFormationEntry(idx1).role != e_PlayerRole_GK) {
+      kitFilename = GetTeamData()->GetKitUrl() + "_kit_0" + int_to_str(kitNumber) + ".png";
+      if (!std::filesystem::exists(kitFilename))
+        kitFilename =
+            (GetID() == 0) ? "media/textures/almost_white.png" : "media/textures/almost_black.png";
+    } else {
+      kitFilename = "media/objects/players/textures/goalie_kit.png";
+    }
+    kit = ResourceManagerPool::GetInstance()
+              .GetManager<Surface>(e_ResourceType_Surface)
+              ->Fetch(kitFilename);
+    subbedOn->Activate(playerNode, cachedFullbodyNode, cachedColorCoords, kit,
+                       match->GetAnimCollection());
+    subbedOn->CastHumanoid()->ResetPosition(fieldPos, Vector3(0));
+    subbedOn->SetDynamicFormationEntry(teamData->GetFormationEntry(idx1));
+    if (wasDesignated)
+      designatedTeamPossessionPlayer = subbedOn;
+  } else {
+    std::swap(players.at(idx1), players.at(idx2));
+  }
 }
 
 signed int Team::GetSide() {

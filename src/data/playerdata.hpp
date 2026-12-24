@@ -31,6 +31,7 @@ public:
   std::string GetRoleName() const;
 
   float GetStat(const char* name);
+  int GetOverallRating() const;
 
   e_PlayerCondition GetCondition() const { return condition; }
   void SetCondition(e_PlayerCondition cond) { condition = cond; }
@@ -51,6 +52,7 @@ protected:
   std::vector<e_PlayerRole> roles;
 
   Properties stats;
+  float baseStat;
   e_PlayerCondition condition;
 
   int skinColor;

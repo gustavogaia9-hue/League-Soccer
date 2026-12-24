@@ -19,6 +19,7 @@ public:
   virtual ~MatchOptionsPage();
 
   virtual void Process();
+  void GoGamePlan();
   void GoLoadingMatchPage();
 
   Gui2Button* buttonStart;

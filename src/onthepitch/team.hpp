@@ -41,6 +41,7 @@ public:
   }
   void GetActivePlayers(std::vector<Player*>& activePlayers);
   int GetActivePlayerCount() const { return activePlayerCount; }
+  void ApplySubstitution(int databaseID1, int databaseID2);
 
   unsigned int GetHumanGamerCount() const { return static_cast<unsigned int>(humanGamers.size()); }
   std::vector<HumanGamer*> GetHumanGamers() const;
@@ -118,6 +119,8 @@ protected:
 
   boost::intrusive_ptr<Node> teamNode;
   boost::intrusive_ptr<Node> playerNode;
+  boost::intrusive_ptr<Node> cachedFullbodyNode;
+  std::map<Vector3, Vector3> cachedColorCoords;
 
   std::vector<std::unique_ptr<HumanGamer>> humanGamers;
 

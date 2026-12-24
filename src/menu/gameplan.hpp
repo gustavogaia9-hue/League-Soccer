@@ -54,6 +54,7 @@ protected:
   Gui2Button* buttonLineup;
   Gui2Button* buttonTactics;
 
+  std::unique_ptr<TeamData> ownedTeamData;
   TeamData* teamData;
 
   GamePlanSubMenu* lineupMenu;

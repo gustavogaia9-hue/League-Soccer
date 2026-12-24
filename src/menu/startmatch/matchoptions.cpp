@@ -56,6 +56,8 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
   matchDurationSlider->AddHelperValue(Vector3(80, 80, 250), TR("settings_factory_default"),
                                       MatchDurationSliderFromMinutes(kDefaultMatchDurationMinutes));
 
+  Gui2Button* buttonGamePlan = new Gui2Button(windowManager, "matchoptions_button_gameplan", 0, 0,
+                                              46, 3.5, TR("ingame_gameplan"));
   buttonStart =
       new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 46, 3.5, TR("match_start"));
   Gui2Button* buttonBack =
@@ -81,13 +83,15 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
 
   grid->AddView(difficultySlider, 0, 0);
   grid->AddView(matchDurationSlider, 1, 0);
-  grid->AddView(buttonStart, 2, 0);
-  grid->AddView(buttonBack, 3, 0);
+  grid->AddView(buttonGamePlan, 2, 0);
+  grid->AddView(buttonStart, 3, 0);
+  grid->AddView(buttonBack, 4, 0);
   grid->UpdateLayout(0.5);
 
   frame->AddView(grid);
   grid->Show();
 
+  buttonGamePlan->sig_OnClick.connect([this](...) { GoGamePlan(); });
   buttonStart->sig_OnClick.connect([this](...) { GoLoadingMatchPage(); });
   buttonBack->sig_OnClick.connect([this](...) { GoBack(); });
 
@@ -120,6 +124,13 @@ void MatchOptionsPage::Process() {
     printf("[menu-smoke] Match options confirmed, starting match load\n");
     GoLoadingMatchPage();
   }
+}
+
+void MatchOptionsPage::GoGamePlan() {
+  Properties properties;
+  properties.Set("teamID", 0);
+  properties.Set("teamDatabaseID", GetConfiguration()->GetInt("match_team1", 1));
+  CreatePage((int)e_PageID_GamePlan, properties);
 }
 
 void MatchOptionsPage::GoLoadingMatchPage() {

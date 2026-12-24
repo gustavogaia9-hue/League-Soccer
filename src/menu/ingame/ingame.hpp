@@ -28,6 +28,7 @@ public:
   void GoSetPieceEditor();
 
   virtual void ProcessWindowingEvent(WindowingEvent* event);
+  virtual void ProcessJoystickEvent(JoystickEvent* event);
 
 protected:
   // Unpauses, first rebuilding human players if a gamepad was unplugged.

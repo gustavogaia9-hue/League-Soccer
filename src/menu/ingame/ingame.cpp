@@ -265,6 +265,27 @@ void IngamePage::ProcessWindowingEvent(WindowingEvent* event) {
   Gui2Page::ProcessWindowingEvent(event);
 }
 
+void IngamePage::ProcessJoystickEvent(JoystickEvent* event) {
+  const std::vector<IHIDevice*>& controllers = GetControllers();
+  for (unsigned int c = 0; c < controllers.size(); c++) {
+    if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
+      HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
+      const int joyID = gamepad->GetGamepadID();
+      const int startBtn =
+          gamepad->GetControllerMapping(gamepad->GetFunctionMapping(e_ButtonFunction_Start));
+      const bool playstationHidapiOptions =
+          (gamepad->GetControllerType() == e_ControllerType_PlayStation &&
+           event->GetButton(joyID, 6));
+      if (event->GetButton(joyID, startBtn) || playstationHidapiOptions) {
+        ResumeMatch();
+        GoBack();
+        return;
+      }
+    }
+  }
+  Gui2Page::ProcessJoystickEvent(event);
+}
+
 PreQuitPage::PreQuitPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData) {
   Gui2Frame* frame = new Gui2Frame(windowManager, "frame_prequit", 25, 40, 50, 20, true);

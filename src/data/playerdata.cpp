@@ -1,5 +1,6 @@
 #include "playerdata.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../main.hpp"
@@ -37,8 +38,10 @@ PlayerData::PlayerData(int playerDatabaseID) : PlayerData() {
       lastName = result->data.at(0).at(c);
     if (result->header.at(c).compare("role") == 0)
       roleString = result->data.at(0).at(c);
-    if (result->header.at(c).compare("base_stat") == 0)
+    if (result->header.at(c).compare("base_stat") == 0) {
       baseStat = atof(result->data.at(0).at(c).c_str());
+      this->baseStat = baseStat;
+    }
     if (result->header.at(c).compare("profile_xml") == 0)
       profileString = result->data.at(0).at(c);
     if (result->header.at(c).compare("age") == 0)
@@ -90,6 +93,7 @@ PlayerData::PlayerData(int playerDatabaseID, const std::string& firstName,
   databaseID = playerDatabaseID;
   this->firstName = firstName;
   this->lastName = lastName;
+  this->baseStat = baseStat;
   roles.push_back(GetRoleFromString(role));
   // An average profile (0.5) for every stat the default constructor defines.
   const map_Properties* defaults = stats.GetProperties();
@@ -104,6 +108,7 @@ PlayerData::PlayerData(int playerDatabaseID, const std::string& firstName,
 PlayerData::PlayerData() {
   // officials, for example, use this constructor
   databaseID = 0;
+  baseStat = 0.6f;
   skinColor = int(round(random(1, 4)));
   hairStyle = "short01";
   hairColor = "darkblonde";
@@ -135,6 +140,11 @@ PlayerData::PlayerData() {
 }
 
 PlayerData::~PlayerData() {}
+
+int PlayerData::GetOverallRating() const {
+  const int ovr = static_cast<int>(std::round(45.0f + ((baseStat - 0.45f) / 0.35f) * 50.0f));
+  return std::clamp(ovr, 40, 99);
+}
 
 const std::vector<e_PlayerRole>& PlayerData::GetRoles() const {
   return roles;

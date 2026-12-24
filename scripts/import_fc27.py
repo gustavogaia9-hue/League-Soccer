@@ -124,21 +124,33 @@ LEAGUE_COUNTRY_MAP = {
 
 ROLE_MAP = {
     "GK": "GK",
-    "CB": "D C",
-    "LB": "D/WB L",
-    "RB": "D/WB R",
-    "LWB": "D/WB L",
-    "RWB": "D/WB R",
+    "CB": "CB",
+    "LB": "LB",
+    "RB": "RB",
+    "LWB": "LB",
+    "RWB": "RB",
     "CDM": "DM",
-    "CM": "M C",
-    "CAM": "AM C",
-    "LM": "D/WB/M L",
-    "RM": "D/WB/M R",
-    "LW": "AM L, ST",
-    "RW": "AM R, ST",
-    "CF": "AM/F C",
-    "ST": "ST",
+    "CM": "CM",
+    "CAM": "AM",
+    "LM": "LM",
+    "RM": "RM",
+    "LW": "LM",
+    "RW": "RM",
+    "CF": "CF",
+    "ST": "CF",
 }
+
+FORMATION_SLOTS = ["GK", "LB", "CB", "CB", "RB", "CM", "CM", "LM", "AM", "RM", "CF"]
+
+
+def role_line(role: str) -> int:
+    if role == "GK":
+        return 0
+    if role in ("CB", "LB", "RB"):
+        return 1
+    if role == "CF":
+        return 3
+    return 2
 
 HAIRSTYLES = ["short01", "short02", "medium01", "medium02"]
 HAIRCOLORS = ["black", "darkblonde", "blonde", "brown"]
@@ -314,9 +326,9 @@ def build_profile_xml(player: dict) -> str:
 
 def map_role(pos: str | None) -> str:
     if not pos:
-        return "M C"
+        return "CM"
     p = pos.strip().upper()
-    return ROLE_MAP.get(p, "M C")
+    return ROLE_MAP.get(p, "CM")
 
 
 def overall_to_base_stat(ovr: float) -> float:
@@ -522,14 +534,32 @@ def build_database() -> None:
             if is_br_league:
                 br_teams += 1
 
-            # Sort players: GK first, then by overall_rating desc so best XI get formationorder 0..10
-            def sort_key(p: dict):
-                pos = str(p.get("position") or "").upper()
-                is_gk = 0 if pos == "GK" else 1
-                ovr = num_val(p, "overall_rating", 60.0)
-                return (is_gk, -ovr)
+            # Assign 11 starters matching FORMATION_SLOTS by highest overall_rating
+            by_ovr = sorted(players, key=lambda p: -num_val(p, "overall_rating", 60.0))
+            p_roles = [map_role(p.get("position")) for p in by_ovr]
+            slot_assigned = [-1] * len(FORMATION_SLOTS)
+            used_indices: set[int] = set()
 
-            ordered_players = sorted(players, key=sort_key)
+            def fill_slots(pred):
+                for s_idx, s_role in enumerate(FORMATION_SLOTS):
+                    if slot_assigned[s_idx] != -1:
+                        continue
+                    for p_idx, p_role in enumerate(p_roles):
+                        if p_idx not in used_indices and pred(s_role, p_role):
+                            slot_assigned[s_idx] = p_idx
+                            used_indices.add(p_idx)
+                            break
+
+            fill_slots(lambda sr, pr: sr == pr)
+            fill_slots(lambda sr, pr: role_line(sr) == role_line(pr))
+            fill_slots(lambda sr, pr: (role_line(sr) == 0) == (role_line(pr) == 0))
+            fill_slots(lambda sr, pr: True)
+
+            ordered_players = [by_ovr[idx] for idx in slot_assigned if idx != -1]
+            bench_players = [by_ovr[i] for i in range(len(by_ovr)) if i not in used_indices]
+            # Put best backup GK first on the bench, then remaining subs by OVR
+            bench_players.sort(key=lambda p: (0 if map_role(p.get("position")) == "GK" else 1, -num_val(p, "overall_rating", 60.0)))
+            ordered_players.extend(bench_players)
             for idx, p in enumerate(ordered_players):
                 fn, ln = parse_name(p)
                 role = map_role(p.get("position"))
