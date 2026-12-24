@@ -6,7 +6,7 @@
 #include "../../data/playerdata.hpp"
 #include "../../data/teamdata.hpp"
 #include "../../gamedefines.hpp"
-#include "../../hid/hidgamepad.hpp"
+#include "../../hid/gamepad.hpp"
 #include "../../main.hpp"
 #include "../pagefactory.hpp"
 #include "base/properties.hpp"

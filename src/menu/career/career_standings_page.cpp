@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "../../hid/hidgamepad.hpp"
+#include "../../hid/gamepad.hpp"
 #include "../../main.hpp"
 #include "../pagefactory.hpp"
 #include "career_common.hpp"

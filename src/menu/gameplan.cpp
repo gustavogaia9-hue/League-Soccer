@@ -400,11 +400,13 @@ void GamePlanPage::GoTakersMenu() {
            int_to_str(pd.at(idx)->GetOverallRating()) + ")";
   };
 
+  const Vector3 btnColor = windowManager->GetStyle()->GetColor(e_DecorationType_Bright1);
   Gui2Button* btnPen =
-      takersMenu->AddButton("taker_pen", labelFor("Pênalti", penaltyTakerIdx), 0, 0);
-  Gui2Button* btnFk = takersMenu->AddButton("taker_fk", labelFor("Falta", freekickTakerIdx), 1, 0);
+      takersMenu->AddButton("taker_pen", labelFor("Pênalti", penaltyTakerIdx), 0, 0, btnColor);
+  Gui2Button* btnFk =
+      takersMenu->AddButton("taker_fk", labelFor("Falta", freekickTakerIdx), 1, 0, btnColor);
   Gui2Button* btnCor =
-      takersMenu->AddButton("taker_cor", labelFor("Escanteio", cornerTakerIdx), 2, 0);
+      takersMenu->AddButton("taker_cor", labelFor("Escanteio", cornerTakerIdx), 2, 0, btnColor);
 
   btnPen->sig_OnClick.connect([this, btnPen, starterCount, pfx, labelFor](...) {
     penaltyTakerIdx = (penaltyTakerIdx + 1) % starterCount;
