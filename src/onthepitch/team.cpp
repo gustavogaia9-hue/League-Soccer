@@ -370,11 +370,9 @@ void Team::HumanGamersSelectAnyone() {
 }
 
 void Team::SelectPlayer(Player* player) {
-  // printf("trying to switch to %s\n", player->GetPlayerData()->GetLastName().c_str());
-  // A gamer locked to one player (Player-mode careers) is never switched.
-  if (AllowsAutomaticPlayerSelection(ReadConfiguredPlayerSwitchMode(*GetConfiguration())) &&
-      !IsHumanControlled(player->GetID()) && humanGamers.size() != 0 &&
-      humanGamers.at(*switchPriority.begin())->GetLockedPlayerID() == -1) {  // already selected
+  // Switch to the teammate receiving/possessing the ball unless locked to a single player.
+  if (!IsHumanControlled(player->GetID()) && humanGamers.size() != 0 &&
+      humanGamers.at(*switchPriority.begin())->GetLockedPlayerID() == -1) {
     humanGamers.at(*switchPriority.begin())->SetSelectedPlayerID(player->GetID());
     switchPriority.push_back(*switchPriority.begin());
     switchPriority.pop_front();
@@ -486,6 +484,12 @@ void Team::Process() {
                 match, this, humanGamers.at(i)->GetHIDevice()->GetDirection());
             if (!selectable(targetPlayer))
               targetPlayer = 0;
+            if (!targetPlayer) {
+              Player* closest = AI_GetClosestPlayer(this, match->GetBall()->Predict(150).Get2D(),
+                                                    true, selectedPlayer);
+              if (selectable(closest))
+                targetPlayer = closest;
+            }
           }
 
           if (targetPlayer) {

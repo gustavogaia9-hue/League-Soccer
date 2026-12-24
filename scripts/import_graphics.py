@@ -258,17 +258,28 @@ def main() -> int:
         "international": scrape_logo_urls("https://football-logos.cc/international/"),
     }
 
-    # 1) Competition logos
+    # 1) Competition logos (exact filename stem match to avoid cross-league swaps)
     IMAGES_COMP_DIR.mkdir(parents=True, exist_ok=True)
     comp_results = {}
     all_page_urls = [u for urls in page_cache.values() for u in urls]
     for comp_key, patterns in COMPETITION_PATTERNS.items():
         out_file = IMAGES_COMP_DIR / f"{comp_key}.png"
+        if out_file.is_file() and comp_key in (
+            "champions_league", "libertadores", "club_world_cup", "coupe_de_france"
+        ):
+            comp_results[comp_key] = True
+            continue
         matched_url = None
         for size_pref in ("/256x256/", "/512x512/", "/128x128/", "/64x64/"):
-            for u in all_page_urls:
-                if size_pref in u and any(pat in u for pat in patterns):
-                    matched_url = u
+            for pat in patterns:
+                for u in all_page_urls:
+                    if size_pref not in u:
+                        continue
+                    stem = u.rsplit("/", 1)[-1].split(".")[0].lower()
+                    if stem == pat or (comp_key == "serie_a" and "/italy/" in u and stem == "serie-a"):
+                        matched_url = u
+                        break
+                if matched_url:
                     break
             if matched_url:
                 break
@@ -277,7 +288,7 @@ def main() -> int:
             data = fetch_url_bytes(matched_url)
             if data:
                 ok = save_crest_png(data, out_file)
-        comp_results[comp_key] = ok
+        comp_results[comp_key] = ok or out_file.is_file()
 
     # Link main league logos in DB
     league_logo_map = {
@@ -287,6 +298,8 @@ def main() -> int:
         "Serie A Enilive": "images_competitions/serie_a.png",
         "Bundesliga": "images_competitions/bundesliga.png",
         "Ligue 1 McDonald's": "images_competitions/ligue_1.png",
+        "UEFA Champions League": "images_competitions/champions_league.png",
+        "CONMEBOL Libertadores": "images_competitions/libertadores.png",
     }
     for lname, lpath in league_logo_map.items():
         if (REPO_ROOT / "data" / "databases" / "default" / lpath).is_file():
@@ -336,43 +349,116 @@ def main() -> int:
                 a1 = (245, 245, 245) if sum(c1) < 380 else (25, 30, 45)
                 a2 = c1
 
-            # Match crest
+            # Match crest: exact normalized match FIRST, then curated aliases, then safe >= 7 char substring
             nkey = norm(tname)
             aliases = {
+                "manutd": "manchesterunited",
                 "manchesterutd": "manchesterunited",
                 "spurs": "tottenhamhotspur",
                 "nottmforest": "nottinghamforest",
                 "wolves": "wolverhamptonwanderers",
+                "newcastleutd": "newcastleunited",
+                "westham": "westhamunited",
+                "leedsunited": "leedsunited",
                 "athleticopr": "athleticoparanaense",
                 "atleticomg": "atleticomineiro",
                 "remo": "clubedoremo",
                 "redbullbragantino": "rbbragantino",
                 "parissg": "parissaintgermain",
+                "psg": "parissaintgermain",
                 "inter": "intermilan",
                 "internazionale": "intermilan",
+                "lombardiafc": "intermilan",
+                "milan": "acmilan",
+                "milanofc": "acmilan",
+                "latium": "lazio",
+                "bergamocalcio": "atalanta",
+                "asroma": "roma",
+                "sscnapoli": "napoli",
+                "hellasverona": "verona",
                 "bayer04leverkusen": "bayerleverkusen",
                 "bayernmunchen": "bayernmunich",
                 "fcbayernmunchen": "bayernmunich",
                 "borussiamgladbach": "borussiamonchengladbach",
+                "1fsvmainz05": "mainz05",
+                "1fckoln": "fckoln",
+                "1fcunionberlin": "unionberlin",
+                "1fcheidenheim1846": "fcheidenheim",
+                "stpauli": "fcstpauli",
+                "werderbremen": "svwerderbremen",
+                "athleticclub": "athleticbilbao",
+                "atleticomadrid": "atleticodemadrid",
+                "rcdeespanyol": "espanyol",
+                "deportivoalaves": "alaves",
+                "rcdmallorca": "mallorca",
+                "rccelta": "celtavigo",
+                "realbetis": "realbetisbalompie",
+                "olympiquelyonnais": "lyon",
+                "olympiquedemarseille": "marseille",
+                "asmonaco": "monaco",
+                "ogcnice": "nice",
+                "staderennais": "rennes",
+                "rclens": "lens",
+                "losclille": "lille",
+                "rcstrasbourgalsace": "strasbourg",
+                "stadebrestois29": "brest",
+                "toulousefc": "toulouse",
+                "fcnantes": "nantes",
+                "ajauxerre": "auxerre",
+                "angerssco": "angers",
+                "lehavreac": "lehavre",
+                "parisfc": "parisfc",
             }
-            nkey = aliases.get(nkey, nkey)
+            lookup_keys = [nkey]
+            if nkey in aliases:
+                lookup_keys.append(aliases[nkey])
 
             crest_ok = False
-            # Try local luuk-logos
-            for cand_key, cand_path in local_candidates.items():
-                if nkey == cand_key or (len(nkey) >= 4 and (nkey in cand_key or cand_key in nkey)):
-                    crest_ok = save_crest_png(cand_path, logo_abs)
+            matched_src = None
+            # 1) Exact normalized match in local luuk-logos
+            for lk in lookup_keys:
+                if lk in local_candidates:
+                    crest_ok = save_crest_png(local_candidates[lk], logo_abs)
                     if crest_ok:
+                        matched_src = local_candidates[lk].name
                         break
-            # Try football-logos.cc 256x256
+            # 2) Exact normalized match in football-logos.cc 256x256
             if not crest_ok:
-                for cand_key, cand_url in url_candidates.items():
-                    if nkey == cand_key or (len(nkey) >= 4 and (nkey in cand_key or cand_key in nkey)):
-                        data = fetch_url_bytes(cand_url)
+                for lk in lookup_keys:
+                    if lk in url_candidates:
+                        data = fetch_url_bytes(url_candidates[lk])
                         if data:
                             crest_ok = save_crest_png(data, logo_abs)
                         if crest_ok:
+                            matched_src = url_candidates[lk].rsplit("/", 1)[-1]
                             break
+            # 3) Safe prefix/long-substring fallback only for >= 7 chars
+            if not crest_ok:
+                for lk in lookup_keys:
+                    if len(lk) < 7:
+                        continue
+                    for cand_key, cand_path in local_candidates.items():
+                        if lk in cand_key or cand_key in lk:
+                            crest_ok = save_crest_png(cand_path, logo_abs)
+                            if crest_ok:
+                                matched_src = cand_path.name
+                                break
+                    if crest_ok:
+                        break
+            if not crest_ok:
+                for lk in lookup_keys:
+                    if len(lk) < 7:
+                        continue
+                    for cand_key, cand_url in url_candidates.items():
+                        if lk in cand_key or cand_key in lk:
+                            data = fetch_url_bytes(cand_url)
+                            if data:
+                                crest_ok = save_crest_png(data, logo_abs)
+                            if crest_ok:
+                                matched_src = cand_url.rsplit("/", 1)[-1]
+                                break
+                    if crest_ok:
+                        break
 
             if crest_ok:
                 matched_crests += 1

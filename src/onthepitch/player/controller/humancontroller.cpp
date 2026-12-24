@@ -626,9 +626,11 @@ void HumanController::_GetHidInput(Vector3& rawInputDirection, float& rawInputVe
     float slowDribbleSpeed =
         ReadConfiguredHumanSpeed(*GetConfiguration(), HumanSpeedType::SlowDribble);
 
-    if (hid->GetButton(e_ButtonFunction_Sprint)) {
+    if (hid->GetButton(e_ButtonFunction_Sprint) ||
+        hid->GetButtonValue(e_ButtonFunction_Sprint) > 0.15f) {
       rawInputVelocityFloat = sprintSpeed;
-    } else if (hid->GetButton(e_ButtonFunction_Dribble)) {
+    } else if (hid->GetButton(e_ButtonFunction_Dribble) ||
+               hid->GetButtonValue(e_ButtonFunction_Dribble) > 0.15f) {
       rawInputVelocityFloat = slowDribbleSpeed;
     } else if (!UsesFullyManualPlayerSwitching(*GetConfiguration()) &&
                switchModifier.ShouldBrake(hid->GetButton(e_ButtonFunction_Switch), actionMode != 0,

@@ -300,16 +300,38 @@ CareerNewGamePage::CareerNewGamePage(Gui2WindowManager* windowManager, const Gui
   bgPanel->AddView(setupHint);
   setupHint->Show();
 
-  Gui2Frame* formFrame = new Gui2Frame(windowManager, "frame_career_new_form", 4, 14, 76, 36, true);
+  Gui2Frame* formFrame = new Gui2Frame(windowManager, "frame_career_new_form", 4, 13, 76, 42, true);
   bgPanel->AddView(formFrame);
   formFrame->Show();
 
-  Gui2Caption* teamCaption = new Gui2Caption(windowManager, "caption_newgame_team", 3, 5, 29, 3,
+  Gui2Caption* leagueCaption =
+      new Gui2Caption(windowManager, "caption_newgame_league", 3, 2, 29, 3, "Liga / País");
+  formFrame->AddView(leagueCaption);
+  leagueCaption->Show();
+
+  leagueSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_league", 32, 2, 40, 4);
+  leagueSelectPulldown->AddEntry("Todas as Ligas", "0");
+  try {
+    auto lres = GetDB()->Query("SELECT id, name FROM leagues ORDER BY name");
+    for (unsigned int r = 0; r < lres->data.size(); r++) {
+      leagueSelectPulldown->AddEntry(lres->data.at(r).at(1), lres->data.at(r).at(0));
+    }
+  } catch (...) {
+  }
+  leagueSelectPulldown->SetSelected(0);
+  leagueSelectPulldown->sig_OnChange.connect([this](Gui2Pulldown* pd) {
+    m_selectedLeagueID = pd->GetSelected();
+    RefreshTeamSelect();
+  });
+  formFrame->AddView(leagueSelectPulldown);
+  leagueSelectPulldown->Show();
+
+  Gui2Caption* teamCaption = new Gui2Caption(windowManager, "caption_newgame_team", 3, 9, 29, 3,
                                              TR("career_new_select_team"));
   formFrame->AddView(teamCaption);
   teamCaption->Show();
 
-  teamSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_teamselect", 32, 5, 40, 4);
+  teamSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_teamselect", 32, 9, 40, 4);
   RefreshTeamSelect();
   teamSelectPulldown->sig_OnChange.connect(
       [this](Gui2Pulldown* pd) { m_selectedTeamID = pd->GetSelected(); });
@@ -2640,11 +2662,23 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
     btnPlay->Show();
 
     Gui2Button* btnRest = new Gui2Button(windowManager, "btn_calendar_rest", 36, 86, 30, 3.5f,
-                                         "Descansar 1 Dia (+5% Energia)");
+                                         "Avançar Dia (+5% Energia / Propostas)");
     btnRest->sig_OnClick.connect([this](...) {
       CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
       if (save) {
         CareerSim::RecoverFitnessForRestDays(*save, 1);
+        const auto& bidsBefore = CareerDatabase::GetInstance().GetActiveBids();
+        int pendingCount = 0;
+        for (const auto& b : bidsBefore) {
+          if (b.status == BidStatus::PENDING)
+            pendingCount++;
+        }
+        if (pendingCount > 0) {
+          CareerDatabase::GetInstance().ProcessPendingBids();
+          CareerDatabase::GetInstance().SaveCareerData();
+          CreatePage(e_PageID_CareerTransferBids);
+          return;
+        }
         CareerDatabase::GetInstance().SaveCareerData();
         ReloadCalendar(m_selectedMonth, m_compFilter);
       }

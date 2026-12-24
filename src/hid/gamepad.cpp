@@ -257,8 +257,20 @@ void HIDGamepad::Process() {
       // per-axis deadzone here would snap near-cardinal stick angles onto the
       // axes. Buttons and triggers keep the per-axis deadzone.
       const bool isDirection = i <= e_ControllerButton_Left;
+      const bool isTrigger = (i == e_ControllerButton_L2 || i == e_ControllerButton_R2);
       float value =
           UserEventManager::GetInstance().GetJoystickAxis(gamepadID, axisID, !isDirection);
+      if (isTrigger && sign > 0) {
+        const float rest =
+            UserEventManager::GetInstance().GetJoystickAxisCalibrationRest(gamepadID, axisID);
+        const float raw = UserEventManager::GetInstance().GetJoystickAxisRaw(gamepadID, axisID);
+        // Uncalibrated XInput/Steam triggers rest at -1.0 and travel to +1.0.
+        if (fabs(rest) < 0.05f && raw < -0.05f) {
+          const float normTrig = clamp((raw + 1.0f) * 0.5f, 0.0f, 1.0f);
+          controllerButtonState[i] = (normTrig > 0.12f) ? normTrig : 0.0f;
+          continue;
+        }
+      }
       if ((sign < 0 && value < 0) || (sign > 0 && value > 0))
         controllerButtonState[i] = fabs(value);
       else

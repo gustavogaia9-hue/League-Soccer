@@ -1187,7 +1187,16 @@ void HumanoidBase::SetKit(boost::intrusive_ptr<Resource<Surface>> newKit) {
   if (newKit != boost::intrusive_ptr<Resource<Surface>>()) {
     for (unsigned int i = 0; i < tmesh.size(); i++) {
       if (tmesh.at(i).material.diffuseTexture != boost::intrusive_ptr<Resource<Surface>>()) {
-        if (tmesh.at(i).material.diffuseTexture->GetIdentString() == kitDiffuseTextureIdentString) {
+        const std::string& ident = tmesh.at(i).material.diffuseTexture->GetIdentString();
+        const bool isKitTex =
+            (ident == kitDiffuseTextureIdentString) ||
+            (ident.size() > kitDiffuseTextureIdentString.size() &&
+             ident.compare(ident.size() - kitDiffuseTextureIdentString.size(),
+                           kitDiffuseTextureIdentString.size(),
+                           kitDiffuseTextureIdentString) == 0 &&
+             (ident[ident.size() - kitDiffuseTextureIdentString.size() - 1] == '/' ||
+              ident[ident.size() - kitDiffuseTextureIdentString.size() - 1] == '\\'));
+        if (isKitTex) {
           tmesh.at(i).material.diffuseTexture = newKit;
           tmesh.at(i).material.specular_amount = 0.01f;  // 0.02f;//0.033f;//0.01f;
           tmesh.at(i).material.shininess = 0.01f;        // 0.005f;

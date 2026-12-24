@@ -49,9 +49,11 @@ protected:
 
 private:
   std::string m_mode;
-  Gui2Pulldown* teamSelectPulldown;
-  Gui2Pulldown* budgetSelectPulldown;
-  Gui2EditLine* managerNameInput;
+  Gui2Pulldown* leagueSelectPulldown = nullptr;
+  Gui2Pulldown* teamSelectPulldown = nullptr;
+  Gui2Pulldown* budgetSelectPulldown = nullptr;
+  Gui2EditLine* managerNameInput = nullptr;
+  std::string m_selectedLeagueID = "0";
   std::string m_selectedTeamID;
   int m_budgetMultiplier = 1;
 };

@@ -10,13 +10,13 @@ Competition logos:
   - serie_a: OK
   - bundesliga: OK
   - ligue_1: OK
-  - champions_league: MISSING
-  - libertadores: MISSING
-  - club_world_cup: MISSING
+  - champions_league: OK
+  - libertadores: OK
+  - club_world_cup: OK
   - copa_do_brasil: OK
   - fa_cup: OK
   - efl_cup: OK
   - copa_del_rey: OK
   - coppa_italia: OK
   - dfb_pokal: OK
-  - coupe_de_france: MISSING
+  - coupe_de_france: OK

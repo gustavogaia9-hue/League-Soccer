@@ -23,7 +23,7 @@ inline constexpr float kDefaultHumanRunSpeed = 4.8f;
 // rewarding but speed doesn't make skill irrelevant.
 inline constexpr float kMinimumHumanSprintSpeed = 6.0f;
 inline constexpr float kMaximumHumanSprintSpeed = 9.5f;
-inline constexpr float kDefaultHumanSprintSpeed = 7.0f;
+inline constexpr float kDefaultHumanSprintSpeed = 8.0f;
 
 inline const char* HumanSpeedConfigKey(HumanSpeedType type) {
   switch (type) {
