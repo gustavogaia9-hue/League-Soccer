@@ -208,6 +208,12 @@ protected:
   void GoToHub();
 };
 
+class CareerCalendarPage : public Gui2Page {
+public:
+  CareerCalendarPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
+  virtual ~CareerCalendarPage();
+};
+
 // Matchday Simulation
 class CareerMatchdayPage : public Gui2Page {
 public:

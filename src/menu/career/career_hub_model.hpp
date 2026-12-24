@@ -17,6 +17,7 @@ enum class CareerHubAction {
   BOARD,
   RESPONSIBILITIES,
   STANDINGS,
+  CALENDAR,
   SEASON,
   EXPANSION,
   CUSTOM,
@@ -86,6 +87,7 @@ inline std::vector<CareerHubTool> CareerHubTools(const CareerSave& save, CareerH
       tools.push_back({A::PRESS, "press", "career_press_nav"});
   } else if (section == CareerHubSection::COMPETITIONS) {
     tools = {{A::STANDINGS, "standings", "career_nav_standings"},
+             {A::CALENDAR, "calendar", "Calendário"},
              {A::SEASON, "season", "career_nav_season"}};
     if (CanManageClub(save)) {
       tools.push_back({A::EXPANSION, "expansion", "career_nav_rules"});

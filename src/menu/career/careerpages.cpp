@@ -805,6 +805,9 @@ void CareerHubPage::OpenTool(CareerHubAction action) {
     case A::STANDINGS:
       page = e_PageID_CareerStandings;
       break;
+    case A::CALENDAR:
+      page = e_PageID_CareerCalendar;
+      break;
     case A::SEASON:
       page = e_PageID_CareerSeason;
       break;
@@ -1952,19 +1955,29 @@ CareerSquadRosterPage::CareerSquadRosterPage(Gui2WindowManager* windowManager,
     const PlayerCareerState* own = ControlledCareerPlayer(*activeSave);
     for (const auto& player : activeSave->roster) {
       Gui2Table::Row row;
+      const int filledBars = std::clamp((player.fitness + 10) / 20, 0, 5);
+      std::string fitBar = "[";
+      for (int b = 0; b < 5; b++)
+        fitBar += (b < filledBars) ? "|" : ".";
+      fitBar += "] " + std::to_string(player.fitness) + "%";
+
       row.cells = {player.name,
                    player.position,
                    std::to_string(player.age),
                    std::to_string(player.ovr),
                    std::to_string(player.pot),
-                   std::to_string(player.fitness) + "%",
+                   fitBar,
                    std::to_string(player.careerGoals),
                    FormatCareerMoney(player.wage),
                    CareerCommon::FormatYears(player.contract.yearsRemaining)};
       row.highlight = own && own->databaseID == player.databaseID;
-      if (player.fitness < 60) {
-        row.hasZone = true;
-        row.zoneColor = Vector3(225, 70, 70);  // tired or injured
+      row.hasZone = true;
+      if (player.fitness < 50) {
+        row.zoneColor = Vector3(225, 70, 70);  // exhausted
+      } else if (player.fitness < 75) {
+        row.zoneColor = Vector3(240, 200, 70);  // caution
+      } else {
+        row.zoneColor = Vector3(90, 220, 125);  // rested
       }
       table->AddRow(row);
     }
@@ -2330,6 +2343,135 @@ void CareerSeasonPage::GoToHub() {
   CreatePage(GetHubPageID());
 }
 
+CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
+                                       const Gui2PageData& pageData)
+    : Gui2Page(windowManager, pageData) {
+  Gui2Frame* bgPanel = new Gui2Frame(windowManager, "bg_career_calendar", 4, 2, 92, 96, true);
+  this->AddView(bgPanel);
+  bgPanel->Show();
+
+  Gui2Caption* title = new Gui2Caption(windowManager, "caption_calendar_title", 6, 4, 80, 3,
+                                       "CALENDÁRIO DA TEMPORADA");
+  title->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  bgPanel->AddView(title);
+  title->Show();
+
+  CareerSave* activeSave = CareerDatabase::GetInstance().GetActiveSave();
+  if (activeSave) {
+    int avgFitness = 0;
+    for (const auto& p : activeSave->roster)
+      avgFitness += p.fitness;
+    if (!activeSave->roster.empty())
+      avgFitness /= static_cast<int>(activeSave->roster.size());
+
+    Gui2Caption* summary =
+        new Gui2Caption(windowManager, "caption_calendar_summary", 6, 8, 84, 2.5f,
+                        "Temporada " + std::to_string(activeSave->season.currentSeason) +
+                            "  |  Rodada " + std::to_string(activeSave->season.currentWeek) + "/" +
+                            std::to_string(activeSave->season.maxWeeks) +
+                            "  |  Energia Média do Elenco: " + std::to_string(avgFitness) + "%");
+    bgPanel->AddView(summary);
+    summary->Show();
+
+    auto* table = new Gui2Table(windowManager, "calendar_table", 6, 12.0f,
+                                {{"Rodada / Mês", 18, Align::Left},
+                                 {"Local", 10, Align::Center},
+                                 {"Adversário", 36, Align::Left},
+                                 {"Placar / Status", 20, Align::Center}},
+                                4.0f, 15);
+
+    const char* months[] = {"Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+                            "Jul", "Ago", "Set", "Out", "Nov", "Dez"};
+    const auto standings = CareerSim::GenerateLeagueStandings(*activeSave);
+    std::vector<std::string> opponents;
+    for (const auto& row : standings) {
+      if (!row.isUserTeam && !row.teamName.empty())
+        opponents.push_back(row.teamName);
+    }
+    if (opponents.empty())
+      opponents.push_back("Adversário");
+
+    const int maxWeeks = std::max(1, activeSave->season.maxWeeks);
+    for (int week = 1; week <= maxWeeks; week++) {
+      const int monthIdx = std::min(11, ((week - 1) * 12) / maxWeeks);
+      const std::string roundLabel = "Rod. " + std::to_string(week) + " (" + months[monthIdx] + ")";
+
+      const FixtureResult* played = nullptr;
+      for (const auto& f : activeSave->season.fixtures) {
+        if (f.week == week) {
+          played = &f;
+          break;
+        }
+      }
+
+      Gui2Table::Row row;
+      if (played) {
+        const std::string loc = played->isHome ? "Casa" : "Fora";
+        const int gf = played->goalsFor;
+        const int ga = played->goalsAgainst;
+        std::string resTag = " (E)";
+        Vector3 resColor(240, 200, 70);
+        if (gf > ga) {
+          resTag = " (V)";
+          resColor = Vector3(90, 220, 125);
+        } else if (gf < ga) {
+          resTag = " (D)";
+          resColor = Vector3(225, 70, 70);
+        }
+        row.cells = {roundLabel, loc, played->opponentName,
+                     std::to_string(gf) + " - " + std::to_string(ga) + resTag};
+        row.hasZone = true;
+        row.zoneColor = resColor;
+      } else {
+        const bool isHome = (week % 2 == 1);
+        const std::string& opp = opponents[(week - 1) % opponents.size()];
+        const bool isNext = (week == activeSave->season.currentWeek);
+        row.cells = {roundLabel, isHome ? "Casa" : "Fora", opp,
+                     isNext ? "PRÓXIMO JOGO" : "Agendado"};
+        row.highlight = isNext;
+      }
+      table->AddRow(row);
+    }
+
+    table->SetSelectable(true);
+    table->Build();
+    table->sig_OnActivate.connect([this](int) { CreatePage(e_PageID_CareerMatchday); });
+    this->AddView(table);
+    table->Show();
+
+    Gui2Button* btnPlay =
+        new Gui2Button(windowManager, "btn_calendar_play", 6, 86, 28, 3.5f, "Ir para Próximo Jogo");
+    btnPlay->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerMatchday); });
+    bgPanel->AddView(btnPlay);
+    btnPlay->Show();
+
+    Gui2Button* btnRest = new Gui2Button(windowManager, "btn_calendar_rest", 36, 86, 30, 3.5f,
+                                         "Descansar 1 Dia (+5% Energia)");
+    btnRest->sig_OnClick.connect([this](...) {
+      CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
+      if (save) {
+        CareerSim::RecoverFitnessForRestDays(*save, 1);
+        CareerDatabase::GetInstance().SaveActive();
+        CreatePage(e_PageID_CareerCalendar);
+      }
+    });
+    bgPanel->AddView(btnRest);
+    btnRest->Show();
+
+    Gui2Button* btnBack =
+        new Gui2Button(windowManager, "btn_calendar_back", 68, 86, 22, 3.5f, TR("action_back"));
+    btnBack->sig_OnClick.connect([this](...) { CreatePage(GetHubPageID()); });
+    bgPanel->AddView(btnBack);
+    btnBack->Show();
+
+    btnPlay->SetFocus();
+  }
+
+  this->Show();
+}
+
+CareerCalendarPage::~CareerCalendarPage() {}
+
 // ---------------------------------------------------------------------------
 // CareerMatchdayPage - Match Simulation
 // ---------------------------------------------------------------------------
@@ -2644,6 +2786,7 @@ SquadOverride CareerMatchSquad(CareerSave& save) {
     player.role = career.preferredPosition.empty() ? career.position : career.preferredPosition;
     player.baseStat = std::clamp(career.ovr / 100.0f, 0.3f, 0.99f);
     player.age = career.age;
+    player.fitness = career.fitness;
     squad.players.push_back(player);
   }
   if (const PlayerCareerState* controlled = ControlledCareerPlayer(save))

@@ -6,39 +6,53 @@
 
 using namespace blunted;
 
+namespace {
+
+std::string FormatFitnessBar(int fitness) {
+  const int filled = std::clamp((fitness + 10) / 20, 0, 5);
+  std::string bar = "[";
+  for (int i = 0; i < 5; i++)
+    bar += (i < filled) ? "|" : ".";
+  bar += "] " + int_to_str(fitness) + "%";
+  return bar;
+}
+
+}  // namespace
+
 GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData) {
   teamID = pageData.properties->GetInt("teamID", 0);
 
-  constexpr float xOffset = 32.5f;
+  constexpr float xOffset = 10.0f;
   Match* match = GetGameTask()->GetMatch();
   if (match) {
     teamData = match->GetTeam(teamID)->GetTeamData();
   } else {
-    const int dbID =
-        pageData.properties->GetInt("teamDatabaseID", GetConfiguration()->GetInt("match_team1", 1));
+    int dbID = pageData.properties->GetInt("teamDatabaseID", 0);
+    if (dbID <= 0)
+      dbID = GetMenuTask()->GetTeamID(teamID);
     ownedTeamData = std::make_unique<TeamData>(dbID);
     teamData = ownedTeamData.get();
   }
 
-  Gui2Frame* frame = new Gui2Frame(windowManager, "gameplan_frame", xOffset, 10, 35, 82, true);
+  Gui2Frame* frame = new Gui2Frame(windowManager, "gameplan_frame", xOffset, 8, 80, 84, true);
   this->AddView(frame);
   frame->Show();
 
   Gui2Caption* header = new Gui2Caption(
-      windowManager, "gameplan_header", 0.5f, 1, 34, 3,
-      Localization::GetInstance().Translate("gameplan_header") + " " + int_to_str(teamID + 1));
+      windowManager, "gameplan_header", 1.0f, 1, 78, 3,
+      Localization::GetInstance().Translate("gameplan_header") + " - " + teamData->GetName());
   header->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
-  grid = new Gui2Grid(windowManager, "gameplan_grid", 0.5f, 5, 34, 75);
-  gridNav = new Gui2Grid(windowManager, "gameplan_grid_navigation", 0.5f, 0, 34, 20);
+  grid = new Gui2Grid(windowManager, "gameplan_grid", 1.0f, 5, 78, 77);
+  gridNav = new Gui2Grid(windowManager, "gameplan_grid_navigation", 0.5f, 0, 78, 20);
 
-  map = new Gui2PlanMap(windowManager, "gameplan_planmap", 0, 0, 35, 28, teamData);
-  buttonLineup = new Gui2Button(windowManager, "gameplan_button_lineup", 0, 0, 34, 3,
+  map = new Gui2PlanMap(windowManager, "gameplan_planmap", 0, 0, 78, 23, teamData);
+  buttonLineup = new Gui2Button(windowManager, "gameplan_button_lineup", 0, 0, 38, 3,
                                 Localization::GetInstance().Translate("gameplan_lineup"));
-  buttonTactics = new Gui2Button(windowManager, "gameplan_button_tactics", 0, 0, 34, 3,
+  buttonTactics = new Gui2Button(windowManager, "gameplan_button_tactics", 0, 0, 38, 3,
                                  Localization::GetInstance().Translate("gameplan_tactics"));
   Gui2Button* buttonFormation =
-      new Gui2Button(windowManager, "gameplan_button_formation", 0, 0, 34, 3,
+      new Gui2Button(windowManager, "gameplan_button_formation", 0, 0, 38, 3,
                      Localization::GetInstance().Translate("gameplan_formation"));
 
   buttonLineup->sig_OnClick.connect([this](...) { GoLineupMenu(); });
@@ -91,7 +105,7 @@ void GamePlanPage::Deactivate() {
 void GamePlanPage::Reactivate() {
   grid->RemoveView(map);
   delete map;
-  map = new Gui2PlanMap(windowManager, "gameplan_planmap", 0, 0, 35, 28, teamData);
+  map = new Gui2PlanMap(windowManager, "gameplan_planmap", 0, 0, 78, 23, teamData);
   grid->AddView(map, 0, 0);
 
   grid->AddView(gridNav, 1, 0);
@@ -118,17 +132,38 @@ void GamePlanPage::GoLineupMenu() {
   lineupMenu->sig_OnClose.connect([this](...) { SaveLineup(); });
   lineupMenu->sig_OnClose.connect([this](...) { Reactivate(); });
 
+  Gui2Caption* startersHeader = new Gui2Caption(windowManager, "lineup_header_starters", 0.5f, 0.2f,
+                                                36, 2.4f, "TITULARES (11)");
+  startersHeader->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+  lineupMenu->AddView(startersHeader);
+  startersHeader->Show();
+
+  Gui2Caption* benchHeader = new Gui2Caption(windowManager, "lineup_header_bench", 39.5f, 0.2f, 36,
+                                             2.4f, "BANCO DE RESERVAS");
+  benchHeader->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  lineupMenu->AddView(benchHeader);
+  benchHeader->Show();
+
   const auto& playerData = teamData->GetPlayerData();
   for (unsigned int i = 0; i < playerData.size(); i++) {
-    std::string slotTag = (i < 11) ? GetRoleName(teamData->GetFormationEntry(i).role) : "SUB";
-    std::string role = "[" + slotTag + "|" + playerData.at(i)->GetRoleName() + "]";
+    const bool isStarter = (i < 11);
+    const int col = isStarter ? 0 : 1;
+    const int row = isStarter ? static_cast<int>(i) : static_cast<int>(i - 11);
+    std::string role = "[" + playerData.at(i)->GetRoleName() + "]";
     std::string name = playerData.at(i)->GetLastName();
+    if (name.size() > 14)
+      name = name.substr(0, 14);
     std::string ovr = "OVR " + int_to_str(playerData.at(i)->GetOverallRating());
-    std::string cond = playerData.at(i)->GetConditionSymbol();
-    std::string label = role + " " + name + " (" + ovr + ") " + cond;
+    std::string fit = FormatFitnessBar(playerData.at(i)->GetFitness());
+    std::string label = role + " " + name + " | " + ovr + " " + fit;
     Vector3 color = GetButtonColor(i);
+    const int pFit = playerData.at(i)->GetFitness();
+    if (pFit < 50)
+      color = Vector3(240, 85, 85);
+    else if (pFit < 75)
+      color = Vector3(245, 210, 75);
     Gui2Button* button = lineupMenu->AddButton(
-        "playerbutton_id" + int_to_str(playerData.at(i)->GetDatabaseID()), label, i, 0, color);
+        "playerbutton_id" + int_to_str(playerData.at(i)->GetDatabaseID()), label, row, col, color);
     button->sig_OnClick.connect([this](Gui2Button* btn) { LineupMenuOnClick(btn); });
     button->SetToggleable(true);
     if (i == 0)
@@ -146,17 +181,23 @@ void GamePlanPage::LineupMenuOnClick(Gui2Button* button) {
     button->SetToggled(false);
 
     int rowSelected = lineupMenu->GetGrid()->GetRow(selected);
+    int colSelected = lineupMenu->GetGrid()->GetColumn(selected);
     int rowButton = lineupMenu->GetGrid()->GetRow(button);
-    assert(rowSelected != -1 && rowButton != -1);
-    lineupMenu->GetGrid()->RemoveView(rowSelected, 0);
-    lineupMenu->GetGrid()->RemoveView(rowButton, 0);
-    lineupMenu->GetGrid()->AddView(button, rowSelected, 0);
+    int colButton = lineupMenu->GetGrid()->GetColumn(button);
+    assert(rowSelected != -1 && colSelected != -1 && rowButton != -1 && colButton != -1);
+
+    const int idxSelected = (colSelected == 0) ? rowSelected : (11 + rowSelected);
+    const int idxButton = (colButton == 0) ? rowButton : (11 + rowButton);
+
+    lineupMenu->GetGrid()->RemoveView(rowSelected, colSelected);
+    lineupMenu->GetGrid()->RemoveView(rowButton, colButton);
+    lineupMenu->GetGrid()->AddView(button, rowSelected, colSelected);
     button->Show();
-    button->SetColor(GetButtonColor(rowSelected));
-    lineupMenu->GetGrid()->AddView(selected, rowButton, 0);
+    button->SetColor(GetButtonColor(idxSelected));
+    lineupMenu->GetGrid()->AddView(selected, rowButton, colButton);
     selected->Show();
-    selected->SetColor(GetButtonColor(rowButton));
-    lineupMenu->GetGrid()->UpdateLayout(0.5);
+    selected->SetColor(GetButtonColor(idxButton));
+    lineupMenu->GetGrid()->UpdateLayout(0.35f);
     selected->SetFocus();
 
     int id1 = atoi(

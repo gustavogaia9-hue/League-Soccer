@@ -341,6 +341,10 @@ Gui2Page* PageFactory::CreatePage(const Gui2PageData& pageData) {
       page = new CareerStandingsPage(windowManager, pageData);
       break;
 
+    case e_PageID_CareerCalendar:
+      page = new CareerCalendarPage(windowManager, pageData);
+      break;
+
     case e_PageID_OwnerHub:
       page = new CareerHubPage(windowManager, pageData);  // Legacy hub route.
       break;

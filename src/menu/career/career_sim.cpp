@@ -437,11 +437,10 @@ void ApplyMatchResult(CareerSave& save, CareerCommon::CareerEvents& events, int 
   events.AddEvent("matchday", summary, reputationDelta, false);
   events.ModifyBoardConfidence(reputationDelta);
 
-  // Squad-wide form/fitness regression after every match prevents mid-season
-  // inflation from turning average clubs into perpetual title winners.
+  // Squad-wide match form regression; fitness drops for starters/subbed-in
+  // players and recovers for rested bench players.
   for (auto& player : save.roster) {
     player.matchForm = ClampInt(player.matchForm - RandomInt(1, 3), 25, 100);
-    player.fitness = ClampInt(player.fitness - RandomInt(0, 2), 0, 100);
   }
 
   CareerTraining::DevelopAfterMatch(save, events);
@@ -474,8 +473,19 @@ void ApplyMatchResult(CareerSave& save, CareerCommon::CareerEvents& events, int 
     }
   }
   for (size_t i = 0; i < save.roster.size(); i++) {
-    if (appeared[i])
+    if (appeared[i]) {
       RecordAppearance(save.roster[i], goals[i], assists[i]);
+      save.roster[i].fitness = ClampInt(save.roster[i].fitness - RandomInt(8, 14), 10, 100);
+    } else {
+      save.roster[i].fitness = ClampInt(save.roster[i].fitness + RandomInt(6, 11), 10, 100);
+    }
+  }
+}
+
+void RecoverFitnessForRestDays(CareerSave& save, int days) {
+  const int recovery = std::max(1, days) * 5;
+  for (auto& player : save.roster) {
+    player.fitness = ClampInt(player.fitness + recovery, 10, 100);
   }
 }
 

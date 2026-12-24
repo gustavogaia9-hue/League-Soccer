@@ -32,6 +32,8 @@ public:
 
   float GetStat(const char* name);
   int GetOverallRating() const;
+  int GetFitness() const { return fitness; }
+  void SetFitness(int value) { fitness = std::clamp(value, 0, 100); }
 
   e_PlayerCondition GetCondition() const { return condition; }
   void SetCondition(e_PlayerCondition cond) { condition = cond; }
@@ -53,6 +55,7 @@ protected:
 
   Properties stats;
   float baseStat;
+  int fitness = 100;
   e_PlayerCondition condition;
 
   int skinColor;

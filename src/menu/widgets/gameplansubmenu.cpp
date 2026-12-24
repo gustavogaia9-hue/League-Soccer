@@ -2,8 +2,8 @@
 
 GamePlanSubMenu::GamePlanSubMenu(Gui2WindowManager* windowManager, Gui2View* parentFocus,
                                  Gui2Grid* mainGrid, const std::string& name)
-    : Gui2View(windowManager, name, 0, 0, 34, 20), mainGrid(mainGrid), parentFocus(parentFocus) {
-  grid = new Gui2Grid(windowManager, "gameplan_grid_" + name, 0, 0, 0, 0);
+    : Gui2View(windowManager, name, 0, 0, 78, 48), mainGrid(mainGrid), parentFocus(parentFocus) {
+  grid = new Gui2Grid(windowManager, "gameplan_grid_" + name, 0, 3.2f, 78, 44);
   this->AddView(grid);
   mainGrid->AddView(this, 1, 0);
   mainGrid->UpdateLayout(0.0);
@@ -23,13 +23,13 @@ Gui2Button* GamePlanSubMenu::AddButton(const std::string& buttonName,
   if (color.coords[0] < 0)
     color = windowManager->GetStyle()->GetColor(e_DecorationType_Bright1);
   Gui2Button* theButton =
-      new Gui2Button(windowManager, "gameplan_button_submenu_" + name + "_" + buttonName, 0, 0, 34,
-                     3, buttonCaption);
+      new Gui2Button(windowManager, "gameplan_button_submenu_" + name + "_" + buttonName, 0, 0, 37,
+                     2.8f, buttonCaption);
   theButton->SetColor(color);
   allButtons.push_back(theButton);
   grid->AddView(theButton, row, column);
-  grid->SetMaxVisibleRows(11);
-  grid->UpdateLayout(0.5);
+  grid->SetMaxVisibleRows(12);
+  grid->UpdateLayout(0.35f);
   mainGrid->UpdateLayout(0.0);
   return theButton;
 }

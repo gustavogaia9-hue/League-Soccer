@@ -107,6 +107,7 @@ bool TeamData::LoadSquadOverride() {
                                                         player.lastName, player.role,
                                                         player.baseStat, player.age));
     }
+    playerData.back()->SetFitness(player.fitness);
   }
   lockedPlayerDatabaseID = squad->lockedPlayerDatabaseID;
   printf("[career-squad] %s fields %d career players, controller locked to %d\n", name.c_str(),

@@ -56,8 +56,10 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
   matchDurationSlider->AddHelperValue(Vector3(80, 80, 250), TR("settings_factory_default"),
                                       MatchDurationSliderFromMinutes(kDefaultMatchDurationMinutes));
 
-  Gui2Button* buttonGamePlan = new Gui2Button(windowManager, "matchoptions_button_gameplan", 0, 0,
-                                              46, 3.5, TR("ingame_gameplan"));
+  Gui2Button* buttonGamePlan1 = new Gui2Button(windowManager, "matchoptions_button_gameplan1", 0, 0,
+                                               46, 3.5, TR("ingame_gameplan") + " (Time 1)");
+  Gui2Button* buttonGamePlan2 = new Gui2Button(windowManager, "matchoptions_button_gameplan2", 0, 0,
+                                               46, 3.5, TR("ingame_gameplan") + " (Time 2)");
   buttonStart =
       new Gui2Button(windowManager, "matchoptions_button_start", 0, 0, 46, 3.5, TR("match_start"));
   Gui2Button* buttonBack =
@@ -83,15 +85,17 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
 
   grid->AddView(difficultySlider, 0, 0);
   grid->AddView(matchDurationSlider, 1, 0);
-  grid->AddView(buttonGamePlan, 2, 0);
-  grid->AddView(buttonStart, 3, 0);
-  grid->AddView(buttonBack, 4, 0);
+  grid->AddView(buttonGamePlan1, 2, 0);
+  grid->AddView(buttonGamePlan2, 3, 0);
+  grid->AddView(buttonStart, 4, 0);
+  grid->AddView(buttonBack, 5, 0);
   grid->UpdateLayout(0.5);
 
   frame->AddView(grid);
   grid->Show();
 
-  buttonGamePlan->sig_OnClick.connect([this](...) { GoGamePlan(); });
+  buttonGamePlan1->sig_OnClick.connect([this](...) { GoGamePlan(0); });
+  buttonGamePlan2->sig_OnClick.connect([this](...) { GoGamePlan(1); });
   buttonStart->sig_OnClick.connect([this](...) { GoLoadingMatchPage(); });
   buttonBack->sig_OnClick.connect([this](...) { GoBack(); });
 
@@ -126,10 +130,10 @@ void MatchOptionsPage::Process() {
   }
 }
 
-void MatchOptionsPage::GoGamePlan() {
+void MatchOptionsPage::GoGamePlan(int teamIndex) {
   Properties properties;
-  properties.Set("teamID", 0);
-  properties.Set("teamDatabaseID", GetConfiguration()->GetInt("match_team1", 1));
+  properties.Set("teamID", teamIndex);
+  properties.Set("teamDatabaseID", GetMenuTask()->GetTeamID(teamIndex));
   CreatePage((int)e_PageID_GamePlan, properties);
 }
 

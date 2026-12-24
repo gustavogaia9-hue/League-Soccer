@@ -125,6 +125,7 @@ void Player::Activate(boost::intrusive_ptr<Node> humanoidSourceNode,
       Vector3(0));
 
   SetDynamicFormationEntry(GetFormationEntry());
+  fatigueFactorInv = clamp(0.45f + 0.55f * (playerData->GetFitness() / 100.0f), 0.45f, 1.0f);
 }
 
 void Player::Deactivate() {

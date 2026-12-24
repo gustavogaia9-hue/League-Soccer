@@ -30,6 +30,7 @@ struct SquadOverridePlayer {
   std::string role = "CM";  // GK, CB, LB, RB, DM, CM, LM, RM, AM or CF
   float baseStat = 0.6f;    // 0-1
   int age = 25;
+  int fitness = 100;
 };
 
 struct SquadOverride {

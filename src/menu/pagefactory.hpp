@@ -83,6 +83,7 @@ enum e_PageID {
   e_PageID_CareerMatchday,
   e_PageID_CareerSave,
   e_PageID_CareerStandings,
+  e_PageID_CareerCalendar,
 
   e_PageID_OwnerHub,
   e_PageID_OwnerStadium,

@@ -79,6 +79,9 @@ void AssignRosterIdentities(CareerSave& save);
 // Records one appearance, with goals and assists, for a named roster player.
 void RecordMatchStats(CareerSave& save, const std::string& playerName, int goals, int assists);
 
+// Recovers squad fitness for rest days between fixtures.
+void RecoverFitnessForRestDays(CareerSave& save, int days = 1);
+
 // Simulates a fixture result (and scorer names) for the current roster.
 SimulatedMatch SimulateMatchResult(CareerSave& save, const std::string& opponentName,
                                    const std::string& opponentTeamDBID, bool isHome = true);
