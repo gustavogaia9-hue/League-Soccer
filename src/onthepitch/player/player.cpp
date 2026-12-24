@@ -513,8 +513,9 @@ void Player::Put2D() {
 
     if (cursorIndicator && cursorIndicator->GetImage2D()) {
       if (fetchedbuf_playerColor != lastCursorColor) {
-        int imgW = 0, imgH = 0;
-        cursorIndicator->GetImage2D()->GetSize(imgW, imgH);
+        const Vector3 imgSize = cursorIndicator->GetImage2D()->GetSize();
+        const int imgW = static_cast<int>(imgSize.coords[0]);
+        const int imgH = static_cast<int>(imgSize.coords[1]);
         if (imgW > 2 && imgH > 2) {
           cursorIndicator->GetImage2D()->DrawRectangle(0, 0, imgW, imgH, Vector3(0, 0, 0), 0);
           Triangle tri;
