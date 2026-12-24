@@ -243,12 +243,54 @@ void HIDGamepad::SaveOptions() {
 
 void HIDGamepad::Process() {
   std::unique_lock<std::mutex> blah(mutex);
+  SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(gamepadID);
+  if (gc) {
+    for (int i = 0; i < e_ControllerButton_Size; i++) {
+      previousControllerButtonState[i] = controllerButtonState[i];
+    }
+    const float lx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
+    const float ly = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+    const bool dUp = SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_UP) != 0;
+    const bool dRight = SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) != 0;
+    const bool dDown = SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_DOWN) != 0;
+    const bool dLeft = SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_LEFT) != 0;
+
+    controllerButtonState[e_ControllerButton_Up] = dUp ? 1.0f : (ly < 0.0f ? -ly : 0.0f);
+    controllerButtonState[e_ControllerButton_Right] = dRight ? 1.0f : (lx > 0.0f ? lx : 0.0f);
+    controllerButtonState[e_ControllerButton_Down] = dDown ? 1.0f : (ly > 0.0f ? ly : 0.0f);
+    controllerButtonState[e_ControllerButton_Left] = dLeft ? 1.0f : (lx < 0.0f ? -lx : 0.0f);
+
+    controllerButtonState[e_ControllerButton_Y] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_Y) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_B] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_B) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_A] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_A) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_X] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_X) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_L1] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_R1] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) ? 1.0f : 0.0f;
+
+    const float lt = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERLEFT) / 32767.0f;
+    const float rt = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) / 32767.0f;
+    controllerButtonState[e_ControllerButton_L2] = (lt > 0.25f) ? lt : 0.0f;
+    controllerButtonState[e_ControllerButton_R2] = (rt > 0.25f) ? rt : 0.0f;
+
+    controllerButtonState[e_ControllerButton_Select] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_BACK) ? 1.0f : 0.0f;
+    controllerButtonState[e_ControllerButton_Start] =
+        SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_START) ? 1.0f : 0.0f;
+    return;
+  }
+
   for (int i = 0; i < e_ControllerButton_Size; i++) {
     previousControllerButtonState[i] = controllerButtonState[i];
     signed int buttonID = controllerMapping[i];
     if (buttonID >= 0) {  // button
       controllerButtonState[i] =
-          UserEventManager::GetInstance().GetJoyButtonState(gamepadID, buttonID) ? 1.0 : 0.0;
+          UserEventManager::GetInstance().GetJoyButtonState(gamepadID, buttonID) ? 1.0f : 0.0f;
     } else {  // axis
       int axisID = 0;
       int sign = 0;
@@ -267,7 +309,7 @@ void HIDGamepad::Process() {
         // Uncalibrated XInput/Steam triggers rest at -1.0 and travel to +1.0.
         if (fabs(rest) < 0.05f && raw < -0.05f) {
           const float normTrig = clamp((raw + 1.0f) * 0.5f, 0.0f, 1.0f);
-          controllerButtonState[i] = (normTrig > 0.12f) ? normTrig : 0.0f;
+          controllerButtonState[i] = (normTrig > 0.25f) ? normTrig : 0.0f;
           continue;
         }
       }
@@ -291,12 +333,12 @@ float HIDGamepad::GetButtonValue(e_ButtonFunction buttonFunction) {
 
 void HIDGamepad::SetButton(e_ButtonFunction buttonFunction, bool state) {
   std::unique_lock<std::mutex> blah(mutex);
-  controllerButtonState[functionMapping[buttonFunction]] = state;
+  controllerButtonState[functionMapping[buttonFunction]] = state ? 1.0f : 0.0f;
 }
 
 bool HIDGamepad::GetPreviousButtonState(e_ButtonFunction buttonFunction) {
   std::unique_lock<std::mutex> blah(mutex);
-  return previousControllerButtonState[functionMapping[buttonFunction]];
+  return previousControllerButtonState[functionMapping[buttonFunction]] > 0.0f;
 }
 
 Vector3 HIDGamepad::GetDirection() {

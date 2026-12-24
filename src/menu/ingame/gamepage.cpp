@@ -296,12 +296,12 @@ void GamePage::ProcessJoystickEvent(JoystickEvent* event) {
       int joyID =
           gamepad->GetGamepadID();  // these should be the same IDs the GUI system uses as joyID
 
-      const int startBtn =
-          gamepad->GetControllerMapping(gamepad->GetFunctionMapping(e_ButtonFunction_Start));
-      const bool playstationHidapiOptions =
-          (gamepad->GetControllerType() == e_ControllerType_PlayStation &&
-           event->GetButton(joyID, 6));
-      if (event->GetButton(joyID, startBtn) || playstationHidapiOptions) {
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      const bool startPressed =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_START) != 0)
+             : event->GetButton(joyID, gamepad->GetControllerMapping(
+                                           gamepad->GetFunctionMapping(e_ButtonFunction_Start)));
+      if (startPressed) {
         if (Verbose())
           printf("controller index %i, gamepad/joy ID %i pressed start\n", c, joyID);
 

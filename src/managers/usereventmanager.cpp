@@ -33,6 +33,7 @@ UserEventManager::UserEventManager() {
 
   for (int j = 0; j < _JOYSTICK_MAX; j++) {
     joystick[j] = nullptr;
+    gameController[j] = nullptr;
     joystickInstanceNow[j] = -1;
     for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++) {
       joyButtonPressed[j][i] = false;
@@ -59,6 +60,9 @@ UserEventManager::UserEventManager() {
   }
 
   for (int i = 0; i < SDL_NumJoysticks(); i++) {
+    if (SDL_IsGameController(i)) {
+      gameController[i] = SDL_GameControllerOpen(i);
+    }
     joystick[i] = SDL_JoystickOpen(i);
     if (joystick[i]) {
       joystickInstanceNow[i] = SDL_JoystickInstanceID(joystick[i]);
@@ -66,10 +70,15 @@ UserEventManager::UserEventManager() {
     }
   }
   SDL_JoystickEventState(SDL_ENABLE);
+  SDL_GameControllerEventState(SDL_ENABLE);
 }
 
 UserEventManager::~UserEventManager() {
   for (int i = 0; i < _JOYSTICK_MAX; i++) {
+    if (gameController[i]) {
+      SDL_GameControllerClose(gameController[i]);
+      gameController[i] = nullptr;
+    }
     if (joystick[i]) {
       SDL_JoystickClose(joystick[i]);
       joystick[i] = nullptr;
@@ -89,15 +98,24 @@ void UserEventManager::InputSDLEvent(const SDL_Event& event) {
       // suitable for SDL_JoystickOpen(). Allocate the next free dense slot and
       // remember the joystick's stable instance ID there.
       printf("[userevent] Gamepad connected: %d\n", event.jdevice.which);
+      SDL_GameController* gc = SDL_IsGameController(event.jdevice.which)
+                                   ? SDL_GameControllerOpen(event.jdevice.which)
+                                   : nullptr;
       SDL_Joystick* joy = SDL_JoystickOpen(event.jdevice.which);
-      if (!joy)
+      if (!joy) {
+        if (gc)
+          SDL_GameControllerClose(gc);
         break;
+      }
       std::unique_lock<std::mutex> lock(joyButtonPressedMutex);
       int slot = FindFreeJoystickSlot();
       if (slot < 0) {
+        if (gc)
+          SDL_GameControllerClose(gc);
         SDL_JoystickClose(joy);
         break;
       }
+      gameController[slot] = gc;
       joystick[slot] = joy;
       joystickInstanceNow[slot] = SDL_JoystickInstanceID(joy);
       for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++)
@@ -125,6 +143,10 @@ void UserEventManager::InputSDLEvent(const SDL_Event& event) {
       int slot = FindJoystickSlot(event.jdevice.which);
       if (slot < 0)
         break;
+      if (gameController[slot]) {
+        SDL_GameControllerClose(gameController[slot]);
+        gameController[slot] = nullptr;
+      }
       if (joystick[slot]) {
         SDL_JoystickClose(joystick[slot]);
         joystick[slot] = nullptr;
@@ -223,6 +245,7 @@ int UserEventManager::FindFreeJoystickSlot() const {
 void UserEventManager::CompactJoystickSlots(int removedSlot) {
   for (int s = removedSlot; s + 1 < _JOYSTICK_MAX; s++) {
     joystick[s] = joystick[s + 1];
+    gameController[s] = gameController[s + 1];
     joystickInstanceNow[s] = joystickInstanceNow[s + 1];
     for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++)
       joyButtonPressed[s][i] = joyButtonPressed[s + 1][i];
@@ -235,6 +258,7 @@ void UserEventManager::CompactJoystickSlots(int removedSlot) {
   }
   int top = _JOYSTICK_MAX - 1;
   joystick[top] = nullptr;
+  gameController[top] = nullptr;
   joystickInstanceNow[top] = -1;
   for (int i = 0; i < _JOYSTICK_MAXBUTTONS; i++)
     joyButtonPressed[top][i] = false;
@@ -244,6 +268,12 @@ void UserEventManager::CompactJoystickSlots(int removedSlot) {
     joyAxisCalibration[top][i][1] = 32767.0;
     joyAxisCalibration[top][i][2] = 0.0;
   }
+}
+
+SDL_GameController* UserEventManager::GetGameController(int joyID) const {
+  if (joyID < 0 || joyID >= _JOYSTICK_MAX)
+    return nullptr;
+  return gameController[joyID];
 }
 
 bool UserEventManager::SetJoystickRumble(int joyID, float low_frequency, float high_frequency,

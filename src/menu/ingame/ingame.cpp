@@ -271,12 +271,12 @@ void IngamePage::ProcessJoystickEvent(JoystickEvent* event) {
     if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
       HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
       const int joyID = gamepad->GetGamepadID();
-      const int startBtn =
-          gamepad->GetControllerMapping(gamepad->GetFunctionMapping(e_ButtonFunction_Start));
-      const bool playstationHidapiOptions =
-          (gamepad->GetControllerType() == e_ControllerType_PlayStation &&
-           event->GetButton(joyID, 6));
-      if (event->GetButton(joyID, startBtn) || playstationHidapiOptions) {
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      const bool startPressed =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_START) != 0)
+             : event->GetButton(joyID, gamepad->GetControllerMapping(
+                                           gamepad->GetFunctionMapping(e_ButtonFunction_Start)));
+      if (startPressed) {
         ResumeMatch();
         GoBack();
         return;

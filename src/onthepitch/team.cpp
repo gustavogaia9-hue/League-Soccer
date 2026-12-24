@@ -505,8 +505,13 @@ void Team::Process() {
           if (now_ms >= lastStickSwitch_ms + 220) {
             const int joyID =
                 static_cast<HIDGamepad*>(humanGamers.at(i)->GetHIDevice())->GetGamepadID();
-            const float rx = UserEventManager::GetInstance().GetJoystickAxis(joyID, 2, false);
-            const float ry = UserEventManager::GetInstance().GetJoystickAxis(joyID, 3, false);
+            SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+            const float rx =
+                gc ? (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f)
+                   : UserEventManager::GetInstance().GetJoystickAxis(joyID, 2, false);
+            const float ry =
+                gc ? (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f)
+                   : UserEventManager::GetInstance().GetJoystickAxis(joyID, 3, false);
             const Vector3 stickDir(rx, -ry, 0);
             if (stickDir.GetLength() > 0.60f) {
               const Vector3 desiredDir = stickDir.GetNormalized();
