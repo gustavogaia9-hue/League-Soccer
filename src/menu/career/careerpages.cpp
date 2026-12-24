@@ -277,11 +277,17 @@ void CareerMenuPage::GoOwnerCareer() {
 // CareerNewGamePage
 // ---------------------------------------------------------------------------
 
+static std::string ResolveCareerClubImage(const std::string& relativePath) {
+  if (relativePath.empty())
+    return "media/menu/league.png";
+  std::filesystem::path p = std::filesystem::path("databases/default") / relativePath;
+  if (std::filesystem::is_regular_file(p))
+    return p.generic_string();
+  return "media/menu/league.png";
+}
+
 CareerNewGamePage::CareerNewGamePage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData) {
-  Gui2Frame* bgPanel = new Gui2Frame(windowManager, "bg_career_new", 8, 7, 84, 86, true);
-  this->AddView(bgPanel);
-  bgPanel->Show();
   m_mode = pageData.properties ? pageData.properties->Get("careerMode", "owner_gm") : "owner_gm";
 
   CareerMode selectedRole = CareerMode::OWNER_GM;
@@ -290,142 +296,212 @@ CareerNewGamePage::CareerNewGamePage(Gui2WindowManager* windowManager, const Gui
   m_mode = CareerModeKey(selectedRole);
   std::string modeLabel = TR(CareerModeLabelKey(selectedRole));
 
-  Gui2Caption* title = new Gui2Caption(windowManager, "caption_newgame", 4, 3, 76, 3,
+  Gui2Caption* title = new Gui2Caption(windowManager, "caption_newgame", 4, 2.0f, 92, 3,
                                        TRF("career_new_mode_title", {modeLabel}));
-  bgPanel->AddView(title);
+  title->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  this->AddView(title);
   title->Show();
 
-  Gui2Caption* setupHint = new Gui2Caption(windowManager, "caption_newgame_hint", 4, 7, 76, 4,
-                                           TR("career_new_mode_hint"));
-  bgPanel->AddView(setupHint);
-  setupHint->Show();
+  // Left panel: single-tab Quick-Match-style selector (Competition + Club + Start)
+  Gui2Frame* leftPanel = new Gui2Frame(windowManager, "frame_career_new_left", 4, 6, 40, 88, true);
+  this->AddView(leftPanel);
+  leftPanel->Show();
 
-  Gui2Frame* formFrame = new Gui2Frame(windowManager, "frame_career_new_form", 4, 13, 76, 42, true);
-  bgPanel->AddView(formFrame);
-  formFrame->Show();
+  Gui2Grid* leftGrid = new Gui2Grid(windowManager, "grid_career_new_left", 2, 2, 36, 84);
 
-  Gui2Caption* leagueCaption =
-      new Gui2Caption(windowManager, "caption_newgame_league", 3, 2, 29, 3, "Liga / País");
-  formFrame->AddView(leagueCaption);
-  leagueCaption->Show();
-
-  leagueSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_league", 32, 2, 40, 4);
-  leagueSelectPulldown->AddEntry("Todas as Ligas", "0");
+  competitionSelector = new Gui2IconSelector(windowManager, "career_iconselector_competition", 0, 0,
+                                             36, 17, TR("teamselect_competition"));
   try {
-    auto lres = GetDB()->Query("SELECT id, name FROM leagues ORDER BY name");
+    auto lres = GetDB()->Query("SELECT id, name, logo_url FROM leagues ORDER BY name");
     for (unsigned int r = 0; r < lres->data.size(); r++) {
-      leagueSelectPulldown->AddEntry(lres->data.at(r).at(1), lres->data.at(r).at(0));
+      competitionSelector->AddEntry(lres->data.at(r).at(0), lres->data.at(r).at(1),
+                                    ResolveCareerClubImage(lres->data.at(r).at(2)));
     }
   } catch (...) {
   }
-  leagueSelectPulldown->SetSelected(0);
-  leagueSelectPulldown->sig_OnChange.connect([this](Gui2Pulldown* pd) {
-    m_selectedLeagueID = pd->GetSelected();
-    RefreshTeamSelect();
-  });
-  formFrame->AddView(leagueSelectPulldown);
-  leagueSelectPulldown->Show();
+  competitionSelector->Show();
 
-  Gui2Caption* teamCaption = new Gui2Caption(windowManager, "caption_newgame_team", 3, 9, 29, 3,
-                                             TR("career_new_select_team"));
-  formFrame->AddView(teamCaption);
-  teamCaption->Show();
+  teamSelector = new Gui2IconSelector(windowManager, "career_iconselector_team", 0, 0, 36, 17,
+                                      TR("teamselect_team"));
 
-  teamSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_teamselect", 32, 9, 40, 4);
-  RefreshTeamSelect();
-  teamSelectPulldown->sig_OnChange.connect(
-      [this](Gui2Pulldown* pd) { m_selectedTeamID = pd->GetSelected(); });
-  formFrame->AddView(teamSelectPulldown);
-  teamSelectPulldown->Show();
-
-  std::string nameFieldLabel = TR("career_new_mgr_name");
   std::string nameDefault = TR("career_mode_owner_gm");
-  if (m_mode == "player") {
-    nameFieldLabel = TR("career_new_player_name");
+  if (m_mode == "player")
     nameDefault = TR("career_mode_player");
-
-  } else if (m_mode == "coach") {
-    nameFieldLabel = TR("career_new_coach_name");
+  else if (m_mode == "coach")
     nameDefault = TR("career_mode_coach");
-  } else if (m_mode == "owner_gm") {
-    nameFieldLabel = TR("career_new_owner_name");
-    nameDefault = TR("career_mode_owner_gm");
-  }
-
-  Gui2Caption* mgrCaption =
-      new Gui2Caption(windowManager, "caption_newgame_mgr", 3, 16, 29, 3, nameFieldLabel);
-  formFrame->AddView(mgrCaption);
-  mgrCaption->Show();
 
   managerNameInput =
-      new Gui2EditLine(windowManager, "editline_career_mgrname", 32, 15, 40, 4, nameDefault);
+      new Gui2EditLine(windowManager, "editline_career_mgrname", 0, 0, 36, 3.6f, nameDefault);
   managerNameInput->SetMaxLength(32);
-  formFrame->AddView(managerNameInput);
-  managerNameInput->Show();
 
-  Gui2Caption* budgetCaption =
-      new Gui2Caption(windowManager, "caption_newgame_budget", 3, 25, 29, 3, "Orçamento Inicial");
-  formFrame->AddView(budgetCaption);
-  budgetCaption->Show();
-
-  budgetSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_budget", 32, 25, 40, 4);
-  budgetSelectPulldown->AddEntry("Padrão (1x)", "1");
-  budgetSelectPulldown->AddEntry("Rico (3x)", "3");
-  budgetSelectPulldown->AddEntry("Bilionário (10x)", "10");
+  budgetSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_budget", 0, 0, 36, 3.6f);
+  budgetSelectPulldown->AddEntry("Orçamento: Padrão (1x)", "1");
+  budgetSelectPulldown->AddEntry("Orçamento: Rico (3x)", "3");
+  budgetSelectPulldown->AddEntry("Orçamento: Bilionário (10x)", "10");
   budgetSelectPulldown->SetSelected(0);
   budgetSelectPulldown->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_budgetMultiplier = std::max(1, atoi(pd->GetSelected().c_str()));
+    UpdateClubCard();
   });
-  formFrame->AddView(budgetSelectPulldown);
-  budgetSelectPulldown->Show();
 
   Gui2Button* btnStart =
-      new Gui2Button(windowManager, "btn_start_career", 19, 57, 46, 5, TR("career_new_start"));
+      new Gui2Button(windowManager, "btn_start_career", 0, 0, 36, 4.2f, TR("career_new_start"));
   btnStart->sig_OnClick.connect([this](...) { StartCareer(); });
-  btnStart->SetActive(m_selectedTeamID != "0");
-  bgPanel->AddView(btnStart);
-  btnStart->Show();
 
-  Gui2Button* btnBack =
-      new Gui2Button(windowManager, "btn_newgame_back", 19, 65, 46, 4, TR("career_new_back_modes"));
+  Gui2Button* btnBack = new Gui2Button(windowManager, "btn_newgame_back", 0, 0, 36, 3.6f,
+                                       TR("career_new_back_modes"));
   btnBack->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerMenu); });
-  bgPanel->AddView(btnBack);
-  btnBack->Show();
 
-  if (m_selectedTeamID != "0")
-    teamSelectPulldown->SetFocus();
-  else
-    btnBack->SetFocus();
+  competitionSelector->sig_OnClick.connect([this](...) { teamSelector->SetFocus(); });
+  competitionSelector->sig_OnChange.connect([this](...) { RefreshTeamSelect(); });
+  teamSelector->sig_OnClick.connect([this](...) { managerNameInput->SetFocus(); });
+  teamSelector->sig_OnChange.connect([this](...) {
+    m_selectedTeamID = teamSelector->GetSelectedEntryID();
+    UpdateClubCard();
+  });
 
+  leftGrid->AddView(competitionSelector, 0, 0);
+  leftGrid->AddView(teamSelector, 1, 0);
+  leftGrid->AddView(managerNameInput, 2, 0);
+  leftGrid->AddView(budgetSelectPulldown, 3, 0);
+  leftGrid->AddView(btnStart, 4, 0);
+  leftGrid->AddView(btnBack, 5, 0);
+  leftGrid->UpdateLayout(0.4f);
+  leftPanel->AddView(leftGrid);
+  leftGrid->Show();
+
+  // Right panel: Club Info Card
+  Gui2Frame* rightPanel =
+      new Gui2Frame(windowManager, "frame_career_new_right", 46, 6, 50, 88, true);
+  this->AddView(rightPanel);
+  rightPanel->Show();
+
+  clubCrestImage = new Gui2Image(windowManager, "img_career_new_crest", 3, 4, 12, 16);
+  rightPanel->AddView(clubCrestImage);
+  clubCrestImage->Show();
+
+  clubTitleCaption = new Gui2Caption(windowManager, "cap_career_new_club", 17, 6, 31, 8, "");
+  clubTitleCaption->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  rightPanel->AddView(clubTitleCaption);
+  clubTitleCaption->Show();
+
+  clubStatsCaption = new Gui2Caption(windowManager, "cap_career_new_stats", 3, 24, 44, 58, "");
+  clubStatsCaption->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+  rightPanel->AddView(clubStatsCaption);
+  clubStatsCaption->Show();
+
+  RefreshTeamSelect();
+  btnStart->SetActive(m_selectedTeamID != "0");
+
+  competitionSelector->SetFocus();
   this->Show();
 }
 
 CareerNewGamePage::~CareerNewGamePage() {}
 
 void CareerNewGamePage::RefreshTeamSelect() {
-  teamSelectPulldown->ClearEntries();
+  if (!teamSelector)
+    return;
+  teamSelector->ClearEntries();
+  m_selectedLeagueID = competitionSelector ? competitionSelector->GetSelectedEntryID() : "";
   bool foundTeam = false;
   try {
-    auto result = GetDB()->Query(
-        "SELECT teams.id, teams.name, leagues.name FROM teams "
-        "JOIN leagues ON teams.league_id = leagues.id ORDER BY leagues.name, teams.name");
+    std::string sql = "SELECT id, name, logo_url FROM teams WHERE league_id = " +
+                      (m_selectedLeagueID.empty() ? std::string("1") : m_selectedLeagueID) +
+                      " ORDER BY name";
+    auto result = GetDB()->Query(sql);
     for (unsigned int r = 0; r < result->data.size(); r++) {
       std::string id = result->data.at(r).at(0);
       std::string teamName = result->data.at(r).at(1);
-      std::string leagueName = result->data.at(r).at(2);
-      teamSelectPulldown->AddEntry(teamName + " (" + leagueName + ")", id);
+      std::string logoUrl = result->data.at(r).at(2);
+      teamSelector->AddEntry(id, teamName, ResolveCareerClubImage(logoUrl));
       foundTeam = true;
     }
   } catch (...) {
   }
   if (!foundTeam)
-    teamSelectPulldown->AddEntry(TR("career_new_no_teams"), "0");
-  teamSelectPulldown->SetSelected(0);
-  // Pulldown OnChange only fires on user input -- seed the selected ID from the
-  // first entry so Start Career never launches with an unset team.
-  m_selectedTeamID = teamSelectPulldown->GetSelected();
+    teamSelector->AddEntry("0", TR("career_new_no_teams"), "media/menu/league.png");
+  teamSelector->Show();
+  m_selectedTeamID = teamSelector->GetSelectedEntryID();
   if (m_selectedTeamID.empty())
     m_selectedTeamID = "0";
+  UpdateClubCard();
+}
+
+void CareerNewGamePage::UpdateClubCard() {
+  int teamDBID = atoi(m_selectedTeamID.c_str());
+  if (teamDBID <= 0)
+    return;
+  std::string teamName = "Clube";
+  std::string leagueName = "Liga";
+  std::string logoUrl;
+  try {
+    auto res = GetDB()->Query(
+        "SELECT teams.name, leagues.name, teams.logo_url FROM teams "
+        "JOIN leagues ON teams.league_id = leagues.id WHERE teams.id = " +
+        int_to_str(teamDBID));
+    if (!res->data.empty()) {
+      teamName = res->data.at(0).at(0);
+      leagueName = res->data.at(0).at(1);
+      logoUrl = res->data.at(0).at(2);
+    }
+  } catch (...) {
+  }
+  if (clubCrestImage)
+    clubCrestImage->LoadImage(ResolveCareerClubImage(logoUrl));
+  if (clubTitleCaption)
+    clubTitleCaption->SetCaption(teamName + "\n" + leagueName);
+
+  TeamData td(teamDBID);
+  const auto& players = td.GetPlayerData();
+  int sumAll = 0, cntAll = 0, sumAtt = 0, cntAtt = 0, sumMid = 0, cntMid = 0, sumDef = 0,
+      cntDef = 0;
+  for (const auto& pd : players) {
+    const float avg = (pd->GetStat("physical_velocity") + pd->GetStat("physical_stamina") +
+                       pd->GetStat("technical_ballcontrol") + pd->GetStat("technical_shortpass") +
+                       pd->GetStat("technical_shot") + pd->GetStat("technical_standingtackle")) /
+                      6.0f;
+    const int ovr = std::clamp(static_cast<int>(avg * 100.0f), 45, 99);
+    sumAll += ovr;
+    cntAll++;
+    const auto& roles = pd->GetRoles();
+    const e_PlayerRole r = roles.empty() ? e_PlayerRole_CM : roles[0];
+    if (r == e_PlayerRole_CF) {
+      sumAtt += ovr;
+      cntAtt++;
+    } else if (r == e_PlayerRole_LM || r == e_PlayerRole_CM || r == e_PlayerRole_RM ||
+               r == e_PlayerRole_AM || r == e_PlayerRole_DM) {
+      sumMid += ovr;
+      cntMid++;
+    } else {
+      sumDef += ovr;
+      cntDef++;
+    }
+  }
+  const int avgOvr = cntAll > 0 ? sumAll / cntAll : 70;
+  const int attOvr = cntAtt > 0 ? sumAtt / cntAtt : avgOvr;
+  const int midOvr = cntMid > 0 ? sumMid / cntMid : avgOvr;
+  const int defOvr = cntDef > 0 ? sumDef / cntDef : avgOvr;
+
+  long long baseTransfer = (m_mode == "owner_gm") ? 60000000LL : 15000000LL;
+  long long baseWage = 350000LL;
+  if (m_budgetMultiplier > 1) {
+    baseTransfer *= m_budgetMultiplier;
+    baseWage *= std::max(1, m_budgetMultiplier / 2);
+  }
+  const std::string objective =
+      (avgOvr >= 78) ? "Título Nacional e Continental"
+                     : ((avgOvr >= 72) ? "Vaga Continental (G-4)" : "Permanência / Meio de Tabela");
+
+  if (clubStatsCaption) {
+    clubStatsCaption->SetCaption(
+        "OVERALL MÉDIO DO ELENCO: " + int_to_str(avgOvr) + "\n\n" + "Setores:  ATA " +
+        int_to_str(attOvr) + "  |  MEI " + int_to_str(midOvr) + "  |  DEF " + int_to_str(defOvr) +
+        "\n\n" + "Jogadores no Elenco: " + int_to_str(cntAll) + "\n\n" +
+        "Orçamento de Transferências:\n  " + FormatCareerMoney(baseTransfer) + "\n\n" +
+        "Orçamento Salarial Semanal:\n  " + FormatCareerMoney(baseWage) + "\n\n" +
+        "Objetivo da Diretoria:\n  " + objective);
+  }
 }
 
 static std::string RoleToCareerPos(e_PlayerRole role) {
@@ -546,6 +622,9 @@ void CareerNewGamePage::StartCareer() {
       save->transferBudget *= m_budgetMultiplier;
       save->wageBudget *= std::max(1, m_budgetMultiplier / 2);
     }
+    save->club.clubName = teamName;
+    save->managerOverall = 65;
+    save->managerOverallTrend = 0;
 
     if (m_mode == "player") {
       PlayerCareerState pro;
@@ -587,209 +666,580 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
     : Gui2Page(windowManager, pageData) {
   auto& db = CareerDatabase::GetInstance();
   const auto* save = db.GetActiveSave();
-  const int section =
-      pageData.properties ? atoi(pageData.properties->Get("careerSection", "0").c_str()) : 0;
-  if (section >= 0 && section <= 4)
-    m_section = static_cast<CareerHubSection>(section);
-  auto* root = new Gui2Frame(windowManager, "career_shared_hub", 3, 3, 94, 94, true);
+  if (pageData.properties) {
+    m_tab = std::clamp(pageData.properties->GetInt("careerTab", 0), 0, 5);
+    m_newsPage = std::clamp(pageData.properties->GetInt("newsPage", 0), 0, 1);
+  }
+
+  auto* root = new Gui2Frame(windowManager, "career_shared_hub", 2, 2, 96, 96, true);
   AddView(root);
   root->Show();
-  auto text = [&](Gui2View* parent, const std::string& id, float x, float y, float w, float h,
-                  const std::string& body, float font = 2.2f) {
-    auto* view = new Gui2Text(windowManager, id, x, y, w, h, font, 60, body);
-    view->SetSize(w, h);
-    parent->AddView(view);
-    view->Show();
-    return view;
-  };
-  text(root, "hub_identity", 2, 1, 88, 5,
-       save ? TR(CareerModeLabelKey(save->mode)) + " | " + save->name : TR("career_hub_title"),
-       3.4f);
-  text(root, "hub_calendar", 2, 7, 88, 5,
-       save ? TRF("career_hub_identity",
-                  {save->managerName, std::to_string(save->season.currentSeason),
-                   std::to_string(std::min(save->season.currentWeek, save->season.maxWeeks)),
-                   std::to_string(save->season.maxWeeks)})
-            : TR("career_nosave"),
-       2.5f);
-  auto* nav = new Gui2Grid(windowManager, "hub_navigation", 2, 15, 28, 74);
-  root->AddView(nav);
-  int row = 0;
-  auto navButton = [&](const std::string& id, const std::string& label,
-                       const std::function<void()>& click) {
-    auto* button = new Gui2Button(windowManager, id, 0, 0, 26, 5.5f, label);
-    button->sig_OnClick.connect([click](...) { click(); });
-    nav->AddView(button, row++, 0);
-    return button;
-  };
-  auto* next = navButton("hub_continue",
-                         TR(db.CanAdvanceSeason() ? "career_nav_review" : "career_nav_continue"),
-                         [this] { GoMatchday(); });
-  next->SetActive(save != nullptr);
-  const char* ids[] = {"overview", "team", "role", "competitions", "inbox"};
-  const char* keys[] = {"career_nav_overview", "career_nav_team",
-                        save ? CareerWorkspaceKey(save->mode) : "career_hub_title",
-                        "career_nav_competitions", "career_nav_inbox"};
-  Gui2Button* selectedTab = nullptr;
-  for (int i = 0; i < 5; ++i) {
-    const auto target = static_cast<CareerHubSection>(i);
-    auto* tab =
-        navButton(std::string("hub_nav_") + ids[i], (target == m_section ? "> " : "") + TR(keys[i]),
-                  [this, target] { OpenSection(target); });
-    tab->SetActive(save != nullptr);
-    if (target == m_section)
-      selectedTab = tab;
-  }
-  navButton("hub_save", TR("career_hub_btn_save_load"), [this] {
-    Properties props;
-    props.Set("fromMenu", "false");
-    CreatePage(e_PageID_CareerSave, props);
-  });
-  auto* exit = navButton("hub_exit", TR("career_menu_back_modes"), [this] {
-    auto& database = CareerDatabase::GetInstance();
-    if (database.GetActiveSave() && !database.SaveCareerData()) {
-      m_feedback->SetCaption(TR("career_save_retry"));
-      return;
+
+  // --- 1. TOP HEADER (Club Crest + Name left, Budget + Manager OVR right) ---
+  std::string clubLogoPath = "media/menu/league.png";
+  if (save && save->club.clubID > 0) {
+    try {
+      auto res = GetDB()->Query("SELECT logo_url FROM teams WHERE id = " +
+                                std::to_string(save->club.clubID));
+      if (!res->data.empty())
+        clubLogoPath = ResolveCareerClubImage(res->data.at(0).at(0));
+    } catch (...) {
     }
-    database.AutoSave();
-    CreatePage(e_PageID_CareerMenu);
-  });
-  nav->UpdateLayout(0.5f, 0.5f, 0.5f, 0.5f);
-  nav->Show();
-  auto* content = new Gui2Frame(windowManager, "hub_content", 32, 15, 60, 74, true);
-  root->AddView(content);
-  content->Show();
-  text(content, "hub_section_title", 2, 2, 56, 5, TR(keys[static_cast<int>(m_section)]), 2.7f);
-  m_feedback = new Gui2Caption(windowManager, "hub_feedback", 2, 90, 88, 3, "");
+  }
+  auto* crest = new Gui2Image(windowManager, "hub_club_crest", 2, 1.2f, 5.5f, 7.2f);
+  crest->LoadImage(clubLogoPath);
+  root->AddView(crest);
+  crest->Show();
+
+  auto* hdrTitle =
+      new Gui2Caption(windowManager, "hub_hdr_title", 8.5f, 1.5f, 48, 3.2f,
+                      save ? (save->name + "  |  " + save->club.leagueName) : TR("career_nosave"));
+  hdrTitle->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  root->AddView(hdrTitle);
+  hdrTitle->Show();
+
+  auto* hdrSub = new Gui2Caption(
+      windowManager, "hub_hdr_sub", 8.5f, 4.8f, 48, 2.4f,
+      save ? ("Técnico: " + save->managerName + "  |  Temp. " +
+              std::to_string(save->season.currentSeason) + "  •  Sem. " +
+              std::to_string(std::min(save->season.currentWeek, save->season.maxWeeks)) + "/" +
+              std::to_string(save->season.maxWeeks))
+           : "");
+  root->AddView(hdrSub);
+  hdrSub->Show();
+
+  auto* hdrFinance =
+      new Gui2Caption(windowManager, "hub_hdr_finance", 58, 1.5f, 36, 5.5f,
+                      save ? ("Orçamento: " + FormatCareerMoney(save->transferBudget) + "\n" +
+                              "Salários: " + FormatCareerMoney(save->wageBudget) +
+                              "  |  OVR Téc: " + std::to_string(save->managerOverall))
+                           : "");
+  hdrFinance->SetColor(Vector3(120, 225, 145));
+  root->AddView(hdrFinance);
+  hdrFinance->Show();
+
+  // --- 2. HORIZONTAL 6-TAB BAR (L1/R1) ---
+  const char* tabNames[6] = {"Avançar o tempo", "Menu do time",  "Negociação",
+                             "Meu time",        "Base de dados", "Sistema"};
+  for (int i = 0; i < 6; ++i) {
+    auto* tBtn = new Gui2Button(windowManager, "hub_top_tab_" + std::to_string(i), 2.0f + i * 15.4f,
+                                9.8f, 14.9f, 3.4f, tabNames[i]);
+    tBtn->SetColor(i == m_tab ? Vector3(70, 175, 245)
+                              : windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+    tBtn->sig_OnClick.connect([this, i](...) { SwitchTab(i); });
+    tBtn->SetActive(save != nullptr || i == 5);
+    root->AddView(tBtn);
+    tBtn->Show();
+  }
+
+  m_feedback = new Gui2Caption(windowManager, "hub_feedback", 2, 92, 92, 2.2f, "");
   root->AddView(m_feedback);
   m_feedback->Show();
+
   if (!save) {
-    text(content, "hub_empty", 2, 10, 56, 15, TR("career_nosave"));
-    exit->SetFocus();
+    auto* empty = new Gui2Caption(windowManager, "hub_empty", 4, 25, 88, 6, TR("career_nosave"));
+    root->AddView(empty);
+    empty->Show();
+    auto* backBtn = new Gui2Button(windowManager, "hub_back_modes", 30, 40, 36, 4.5f,
+                                   TR("career_menu_back_modes"));
+    backBtn->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerMenu); });
+    root->AddView(backBtn);
+    backBtn->Show();
+    backBtn->SetFocus();
     Show();
     return;
   }
-  int fitness = 0, injured = 0, unread = 0;
-  for (const auto& p : save->roster) {
-    fitness += p.fitness;
-    injured += p.injury != InjuryStatus::HEALTHY ? 1 : 0;
-  }
-  if (!save->roster.empty())
-    fitness /= static_cast<int>(save->roster.size());
-  for (const auto& item : save->inbox)
-    unread += item.read ? 0 : 1;
-  const auto* pro = ControlledCareerPlayer(*save);
-  const std::string teamBody =
-      TRF("career_hub_team_summary",
-          {std::to_string(save->roster.size()), std::to_string(fitness), std::to_string(injured),
-           CareerStrategyLabel(save->activeStrategy), std::to_string(save->trainingPoints)});
-  std::string roleBody;
-  if (CanManageClub(*save)) {
-    roleBody = TRF("career_hub_office_summary",
-                   {FormatCareerMoney(save->transferBudget), FormatCareerMoney(save->wageBudget),
-                    std::to_string(save->boardConfidence), std::to_string(save->staff.size()),
-                    std::to_string(save->availableSponsorOffers.size())});
-  } else if (save->mode == CareerMode::COACH) {
-    roleBody = teamBody + "\n\n" + TR("career_hub_coach_focus");
-  } else if (pro) {
-    roleBody = TRF("career_hub_pro_summary",
-                   {pro->name, pro->position, std::to_string(pro->ovr), std::to_string(pro->pot),
-                    std::to_string(pro->fitness), std::to_string(pro->careerGoals),
-                    std::to_string(pro->careerAssists),
-                    std::to_string(pro->contract.yearsRemaining), FormatCareerMoney(pro->wage)});
+
+  // --- 3. MAIN LEFT/CENTER PANEL (~61% width) ---
+  auto* mainPanel = new Gui2Frame(windowManager, "hub_main_panel", 2, 14.5f, 59, 65.5f, true);
+  root->AddView(mainPanel);
+  mainPanel->Show();
+
+  // Spotlight News Card (Top half of mainPanel)
+  auto* newsBox = new Gui2Frame(windowManager, "hub_news_box", 1.5f, 1.5f, 56, 25, true);
+  mainPanel->AddView(newsBox);
+  newsBox->Show();
+
+  const int leaguePos = CareerSim::LeaguePosition(*save);
+  std::string hl1 =
+      save->pendingJobOffer.active
+          ? ("PROPOSTA OFICIAL: " + save->pendingJobOffer.clubName + "!")
+          : (save->name + " se prepara para a Rodada " + std::to_string(save->season.currentWeek));
+  std::string body1 =
+      save->pendingJobOffer.active
+          ? ("O clube " + save->pendingJobOffer.clubName + " (" + save->pendingJobOffer.leagueName +
+             ") enviou proposta oficial para " + save->managerName +
+             "! Orçamento: " + FormatCareerMoney(save->pendingJobOffer.transferBudget) + ".")
+          : ("Campanha atual: " + std::to_string(save->seasonWins) + "V - " +
+             std::to_string(save->seasonDraws) + "E - " + std::to_string(save->seasonLosses) +
+             "D | Posição: " + std::to_string(leaguePos) + "º.\n" + "Copa Nacional: " +
+             save->season.nationalCupStatus + " | Continental: " + save->season.intlCupStatus);
+
+  std::string hl2 = "Boletim do Departamento de Futebol & Finanças";
+  std::string body2 = "Overall do Técnico: " + std::to_string(save->managerOverall) +
+                      " | Confiança da Diretoria: " + std::to_string(save->boardConfidence) +
+                      "%.\n" + "Janela de Transferências: " +
+                      std::string(save->season.transferWindowOpen ? "ABERTA" : "FECHADA") +
+                      " | Elenco: " + std::to_string(save->roster.size()) + " atletas.";
+
+  m_newsHeadline = new Gui2Caption(windowManager, "hub_news_hl", 1.5f, 1.2f, 44, 3.2f,
+                                   m_newsPage == 0 ? hl1 : hl2);
+  m_newsHeadline->SetColor(Vector3(245, 210, 75));
+  newsBox->AddView(m_newsHeadline);
+  m_newsHeadline->Show();
+
+  m_newsPageBadge = new Gui2Caption(windowManager, "hub_news_badge", 47, 1.2f, 7.5f, 2.8f,
+                                    m_newsPage == 0 ? "[1] 2" : "1 [2]");
+  m_newsPageBadge->SetColor(Vector3(120, 200, 255));
+  newsBox->AddView(m_newsPageBadge);
+  m_newsPageBadge->Show();
+
+  m_newsBody = new Gui2Text(windowManager, "hub_news_body", 1.5f, 5.5f, 53, 18, 2.2f, 58,
+                            m_newsPage == 0 ? body1 : body2);
+  m_newsBody->SetSize(53, 18);
+  newsBox->AddView(m_newsBody);
+  m_newsBody->Show();
+
+  // Tab Actions Grid (Bottom half of mainPanel)
+  auto* actions = new Gui2Grid(windowManager, "hub_actions", 1.5f, 28.0f, 56, 36);
+  mainPanel->AddView(actions);
+  int actRow = 0;
+  Gui2Button* primaryBtn = nullptr;
+  auto addAct = [&](const std::string& id, const std::string& label,
+                    const std::function<void()>& fn, bool highlight = false) {
+    auto* b = new Gui2Button(windowManager, id, 0, 0, 54, 4.4f, label);
+    if (highlight)
+      b->SetColor(Vector3(90, 220, 125));
+    b->sig_OnClick.connect([fn](...) { fn(); });
+    actions->AddView(b, actRow++, 0);
+    if (!primaryBtn)
+      primaryBtn = b;
+    return b;
+  };
+
+  if (m_tab == 0) {
+    addAct("act_adv_time", "Avançar o tempo (Calendário)", [this] { AdvanceTime(); }, true);
+    addAct("act_play_next",
+           db.CanAdvanceSeason() ? "Revisar & Avançar Temporada" : "Ir para Próxima Partida",
+           [this] { GoMatchday(); });
+    if (save->pendingJobOffer.active) {
+      addAct(
+          "act_job_offer", "VER PROPOSTA DE CLUBE: " + save->pendingJobOffer.clubName + " [NOVA!]",
+          [this] { ShowJobOfferDialog(); }, true);
+    }
+    addAct("act_toggle_news", "Alternar Notícia (1 / 2)", [this] { ToggleNewsPage(); });
+  } else if (m_tab == 1) {
+    addAct("act_squad", "Elenco, Cansaço & Empréstimos",
+           [this] { CreatePage(e_PageID_CareerSquadRoster); });
+    addAct("act_train", "Treino & Recuperação", [this] { CreatePage(e_PageID_CareerTraining); });
+    addAct("act_strat", "Estratégia & Tática", [this] { CreatePage(e_PageID_CareerStrategy); });
+    addAct("act_youth", "Base de Jovens (Olheiro)",
+           [this] { CreatePage(e_PageID_CareerYouthAcademy); });
+  } else if (m_tab == 2) {
+    addAct("act_tm", "Mercado de Transferências",
+           [this] { CreatePage(e_PageID_CareerTransferMarket); });
+    addAct("act_bids", "Minhas Propostas & Contratos",
+           [this] { CreatePage(e_PageID_CareerTransferBids); });
+    addAct("act_fa", "Agentes Livres", [this] { CreatePage(e_PageID_CareerFreeAgency); });
+    if (save->pendingJobOffer.active) {
+      addAct(
+          "act_neg_job", "Proposta de Emprego: " + save->pendingJobOffer.clubName + " [NOVA!]",
+          [this] { ShowJobOfferDialog(); }, true);
+    }
+  } else if (m_tab == 3) {
+    addAct("act_fin", "Finanças & Orçamento", [this] { CreatePage(e_PageID_OwnerFinances); });
+    addAct("act_stad", "Estádio & Upgrades", [this] { CreatePage(e_PageID_OwnerStadium); });
+    addAct("act_spons", "Patrocinadores", [this] { CreatePage(e_PageID_OwnerSponsors); });
+    addAct("act_board", "Diretoria & Objetivos", [this] { CreatePage(e_PageID_OwnerBoardRoom); });
+  } else if (m_tab == 4) {
+    addAct(
+        "act_comp_hub", "Hub de Competições (Ligas & Copas)",
+        [this] { CreatePage(e_PageID_CareerStandings); }, true);
+    addAct("act_cal", "Calendário Completo da Temporada",
+           [this] { CreatePage(e_PageID_CareerCalendar); });
+    addAct("act_season", "Histórico & Revisão de Temporada",
+           [this] { CreatePage(e_PageID_CareerSeason); });
   } else {
-    roleBody = TR("career_hub_missing_pro");
+    addAct("act_save", "Salvar / Carregar Carreira", [this] {
+      Properties props;
+      props.Set("fromMenu", "false");
+      CreatePage(e_PageID_CareerSave, props);
+    });
+    addAct("act_settings", "Configurações & Controles", [this] { CreatePage(e_PageID_Settings); });
+    addAct("act_exit", "Sair para Menu Principal da Carreira", [this] {
+      CareerDatabase::GetInstance().SaveCareerData();
+      CareerDatabase::GetInstance().AutoSave();
+      CreatePage(e_PageID_CareerMenu);
+    });
   }
-  if (m_section == CareerHubSection::OVERVIEW) {
-    const std::string progress =
-        db.CanAdvanceSeason()
-            ? TR("career_hub_season_ready")
-            : TRF("career_hub_next_week", {std::to_string(save->season.currentWeek),
-                                           std::to_string(save->season.maxWeeks)});
-    // Stat cards across the top, as in the FIFA/FM career hubs.
-    struct Card {
-      std::string label, value;
-    };
-    std::vector<Card> cards = {
-        {TR("career_card_position"),
-         std::to_string(CareerSim::LeaguePosition(*save)) + " / " +
-             std::to_string(CareerSim::GenerateLeagueStandings(*save).size())},
-        {TR("career_card_record"), std::to_string(save->seasonWins) + "-" +
-                                       std::to_string(save->seasonDraws) + "-" +
-                                       std::to_string(save->seasonLosses)},
-        {TR("career_card_form"), save->seasonForm.empty() ? "-" : save->seasonForm}};
-    if (CanManageClub(*save))
-      cards.push_back({TR("career_card_budget"), FormatCareerMoney(save->transferBudget)});
-    else if (pro)
-      cards.push_back({TR("career_card_rating"), std::to_string(pro->ovr)});
-    else
-      cards.push_back({TR("career_card_board"), std::to_string(save->boardConfidence) + "%"});
-    const float cardGap = 1.4f;
-    const float cardWidth = (56 - cardGap * (cards.size() - 1)) / cards.size();
-    for (size_t i = 0; i < cards.size(); i++)
-      AddStatCard(windowManager, content, "hub_card_" + std::to_string(i),
-                  2 + i * (cardWidth + cardGap), 9, cardWidth, 11, cards[i].label, cards[i].value);
-    text(content, "hub_next_step", 2, 23, 56, 7, progress, 2.6f);
-    text(content, "hub_role_snapshot", 2, 31, 56, 30, roleBody, 2.4f);
-    text(content, "hub_inbox_summary", 2, 63, 56, 6,
-         TRF("career_hub_unread", {std::to_string(unread)}), 2.4f);
-  } else if (m_section == CareerHubSection::INBOX) {
-    m_unreadSummary = text(content, "hub_inbox_summary", 2, 9, 56, 6,
-                           TRF("career_hub_unread", {std::to_string(unread)}));
-    auto* messages = new Gui2Grid(windowManager, "hub_messages", 2, 18, 56, 52);
-    m_messages = messages;
-    content->AddView(messages);
-    // Newest first; the index still refers to the save's (oldest-first) list.
-    int row = 0;
-    for (int index = static_cast<int>(save->inbox.size()) - 1; index >= 0; --index) {
-      const auto& item = save->inbox[index];
-      auto* button = new Gui2Button(windowManager, "hub_message_" + std::to_string(index), 0, 0, 54,
-                                    6, (item.read ? "" : "* ") + item.subject);
-      button->sig_OnClick.connect(
-          [this, index](...) { OpenInboxItem(static_cast<size_t>(index)); });
-      messages->AddView(button, row++, 0);
+  actions->SetMaxVisibleRows(5);
+  actions->UpdateLayout(0.4f, 0.4f, 0.25f, 0.25f);
+  actions->Show();
+
+  // --- 4. RIGHT SIDEBAR (~35% width, 3 stacked blocks) ---
+  auto* rightPanel =
+      new Gui2Frame(windowManager, "hub_right_panel", 62.5f, 14.5f, 33.5f, 65.5f, false);
+  root->AddView(rightPanel);
+  rightPanel->Show();
+
+  // Block 1: Status do Técnico (Overall + Condição arrow)
+  auto* statusBox = new Gui2Frame(windowManager, "hub_status_box", 0, 0, 33.5f, 20.5f, true);
+  rightPanel->AddView(statusBox);
+  statusBox->Show();
+
+  auto* stHdr =
+      new Gui2Caption(windowManager, "hub_st_hdr", 1.5f, 1.0f, 30, 2.5f, "STATUS DO TÉCNICO");
+  stHdr->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  statusBox->AddView(stHdr);
+  stHdr->Show();
+
+  auto* stOvr =
+      new Gui2Caption(windowManager, "hub_st_ovr", 1.5f, 4.5f, 30, 4.5f,
+                      "Overall Técnico: " + std::to_string(save->managerOverall) + " / 99\n" +
+                          "Confiança Diretoria: " + std::to_string(save->boardConfidence) + "%");
+  stOvr->SetColor(Vector3(90, 200, 255));
+  statusBox->AddView(stOvr);
+  stOvr->Show();
+
+  const char* trendStr =
+      (save->managerOverallTrend > 0)
+          ? "Condição: ▲ Em Alta"
+          : ((save->managerOverallTrend < 0) ? "Condição: ▼ Em Baixa" : "Condição: ► Estável");
+  const Vector3 trendCol =
+      (save->managerOverallTrend > 0)
+          ? Vector3(90, 230, 125)
+          : ((save->managerOverallTrend < 0) ? Vector3(235, 75, 75) : Vector3(245, 210, 75));
+  auto* stTrend = new Gui2Caption(windowManager, "hub_st_trend", 1.5f, 13.5f, 30, 3.0f, trendStr);
+  stTrend->SetColor(trendCol);
+  statusBox->AddView(stTrend);
+  stTrend->Show();
+
+  // Block 2: Partida de hoje
+  auto* matchBox = new Gui2Frame(windowManager, "hub_match_box", 0, 21.5f, 33.5f, 20.5f, true);
+  rightPanel->AddView(matchBox);
+  matchBox->Show();
+
+  auto* mHdr = new Gui2Caption(windowManager, "hub_m_hdr", 1.5f, 1.0f, 30, 2.5f, "PARTIDA DE HOJE");
+  mHdr->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  matchBox->AddView(mHdr);
+  mHdr->Show();
+
+  std::string nextOpp = "-";
+  const auto standings = CareerSim::GenerateLeagueStandings(*save);
+  for (const auto& s : standings) {
+    if (!s.isUserTeam && !s.name.empty()) {
+      nextOpp = s.name;
+      break;
     }
-    if (save->inbox.empty())
-      text(content, "hub_inbox_empty", 2, 20, 56, 16, TR("career_hub_inbox_empty"));
-    messages->SetMaxVisibleRows(7);
-    messages->UpdateLayout(0.5f, 0.5f, 0.5f, 0.5f);
-    messages->Show();
-  } else {
-    std::string body = roleBody;
-    if (m_section == CareerHubSection::TEAM) {
-      body = teamBody;
-      if (save->mode == CareerMode::OWNER_GM && !CanManageTeam(*save))
-        body += "\n\n" + TR("career_hub_delegated_team");
-    } else if (m_section == CareerHubSection::COMPETITIONS) {
-      body = TRF("career_hub_competition_summary",
-                 {save->club.leagueName, std::to_string(save->seasonWins),
-                  std::to_string(save->seasonDraws), std::to_string(save->seasonLosses),
-                  std::to_string(save->seasonWins * 3 + save->seasonDraws),
-                  std::to_string(save->history.size())});
-    }
-    text(content, "hub_section_body", 2, 9, 56, 28, body);
-    auto* actions = new Gui2Grid(windowManager, "hub_actions", 2, 39, 56, 32);
-    content->AddView(actions);
-    int actionRow = 0;
-    for (const auto& tool : CareerHubTools(*save, m_section)) {
-      auto* button = new Gui2Button(windowManager, std::string("hub_action_") + tool.id, 0, 0, 54,
-                                    4.5f, TR(tool.label));
-      button->sig_OnClick.connect([this, tool](...) { OpenTool(tool.action); });
-      actions->AddView(button, actionRow++, 0);
-    }
-    actions->SetMaxVisibleRows(6);
-    actions->UpdateLayout(0.5f, 0.5f, 0.25f, 0.25f);
-    actions->Show();
   }
-  if (selectedTab && pageData.properties &&
-      pageData.properties->Get("focusCareerTab", "false") == "true")
-    selectedTab->SetFocus();
-  else
-    next->SetFocus();
+  auto* mInfo = new Gui2Caption(
+      windowManager, "hub_m_info", 1.5f, 5.0f, 30, 12.0f,
+      (db.CanAdvanceSeason() ? "Fim da Temporada"
+                             : ("Rodada " + std::to_string(save->season.currentWeek) + " • " +
+                                save->club.leagueName + "\nAdversário: " + nextOpp)) +
+          "\nPosição na Tabela: " + std::to_string(leaguePos) + "º");
+  matchBox->AddView(mInfo);
+  mInfo->Show();
+
+  // Block 3: Mini-Calendário
+  auto* calBox = new Gui2Frame(windowManager, "hub_cal_box", 0, 43.0f, 33.5f, 22.5f, true);
+  rightPanel->AddView(calBox);
+  calBox->Show();
+
+  const char* months[] = {"Agosto",    "Setembro", "Outubro", "Novembro", "Dezembro", "Janeiro",
+                          "Fevereiro", "Março",    "Abril",   "Maio",     "Junho",    "Julho"};
+  const int mIdx =
+      std::clamp(((save->season.currentWeek - 1) * 12) / std::max(1, save->season.maxWeeks), 0, 11);
+  auto* cHdr = new Gui2Caption(windowManager, "hub_c_hdr", 1.5f, 1.0f, 30, 2.6f,
+                               "CALENDÁRIO — " + std::string(months[mIdx]) + " (Sem " +
+                                   std::to_string(save->season.currentWeek) + ")");
+  cHdr->SetColor(Vector3(90, 200, 255));
+  calBox->AddView(cHdr);
+  cHdr->Show();
+
+  const std::string offerMarker = save->pendingJobOffer.active ? " [M]" : "";
+  const std::string winMarker = save->season.transferWindowOpen ? " [J]" : "";
+  auto* cGrid = new Gui2Caption(windowManager, "hub_c_grid", 1.5f, 5.0f, 30, 9.0f,
+                                "D   S   T   Q   Q   S   S\n"
+                                "•   •   " +
+                                    std::string(save->pendingJobOffer.active ? "[M]" : "•") +
+                                    "   •   •   [P]  •\n"
+                                    "[P] Jogo" +
+                                    offerMarker + winMarker);
+  calBox->AddView(cGrid);
+  cGrid->Show();
+
+  auto* btnCal = new Gui2Button(windowManager, "hub_btn_cal", 1.5f, 16.5f, 30.5f, 4.2f,
+                                "Abrir Calendário Completo");
+  btnCal->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerCalendar); });
+  calBox->AddView(btnCal);
+  btnCal->Show();
+
+  // --- 5. BOTTOM NEWS TICKER & CONTROLS LEGEND ---
+  auto* ticker = new Gui2Frame(windowManager, "hub_ticker_box", 2, 81.0f, 94, 4.8f, true);
+  root->AddView(ticker);
+  ticker->Show();
+
+  std::string tickerMsg = "Últimas: " + save->name + " ocupa a " + std::to_string(leaguePos) +
+                          "ª posição • " +
+                          (save->season.transferWindowOpen ? "Janela de transferências ABERTA!"
+                                                           : "Janela de transferências fechada") +
+                          (save->pendingJobOffer.active
+                               ? (" • PROPOSTA RECEBIDA DE " + save->pendingJobOffer.clubName + "!")
+                               : "");
+  auto* tickerCap =
+      new Gui2Caption(windowManager, "hub_ticker_cap", 1.5f, 1.0f, 91, 2.8f, tickerMsg);
+  tickerCap->SetColor(Vector3(245, 210, 75));
+  ticker->AddView(tickerCap);
+  tickerCap->Show();
+
+  auto* legend = new Gui2Caption(windowManager, "hub_controls_legend", 2, 87.2f, 94, 2.8f,
+                                 "X Confirmar   |   O Voltar   |   L1 / R1 Trocar Aba   |   "
+                                 "Analógico Dir. / Botão: Alterar Notícia");
+  legend->SetColor(Vector3(190, 210, 235));
+  root->AddView(legend);
+  legend->Show();
+
+  if (primaryBtn)
+    primaryBtn->SetFocus();
   Show();
 }
 
 CareerHubPage::~CareerHubPage() {}
+
+void CareerHubPage::ProcessJoystickEvent(JoystickEvent* event) {
+  const std::vector<IHIDevice*>& controllers = GetControllers();
+  for (unsigned int c = 0; c < controllers.size(); c++) {
+    if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
+      HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
+      int joyID = gamepad->GetGamepadID();
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      const bool l1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0)
+             : event->GetButton(joyID, 4);
+      const bool r1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0)
+             : event->GetButton(joyID, 5);
+      if (l1) {
+        SwitchTab((m_tab + 5) % 6);
+        return;
+      }
+      if (r1) {
+        SwitchTab((m_tab + 1) % 6);
+        return;
+      }
+    }
+  }
+  Gui2Page::ProcessJoystickEvent(event);
+}
+
+void CareerHubPage::SwitchTab(int tabIndex) {
+  Properties props;
+  props.Set("careerTab", std::to_string(std::clamp(tabIndex, 0, 5)));
+  props.Set("newsPage", std::to_string(m_newsPage));
+  CreatePage(e_PageID_CareerHub, props);
+}
+
+void CareerHubPage::ToggleNewsPage() {
+  Properties props;
+  props.Set("careerTab", std::to_string(m_tab));
+  props.Set("newsPage", std::to_string(1 - m_newsPage));
+  CreatePage(e_PageID_CareerHub, props);
+}
+
+void CareerHubPage::AdvanceTime() {
+  auto& db = CareerDatabase::GetInstance();
+  CareerSave* save = db.GetActiveSave();
+  if (!save)
+    return;
+
+  if (save->pendingJobOffer.active) {
+    ShowJobOfferDialog();
+    return;
+  }
+
+  // 1) Recover fitness for advancing a calendar day
+  CareerSim::RecoverFitnessForRestDays(*save, 1);
+
+  // 2) Process pending transfer bids and stop if any bid exists
+  int pendingBids = 0;
+  for (const auto& b : db.GetActiveBids()) {
+    if (b.status == BidStatus::PENDING)
+      pendingBids++;
+  }
+  if (pendingBids > 0) {
+    db.ProcessPendingBids();
+    db.SaveCareerData();
+    CreatePage(e_PageID_CareerTransferBids);
+    return;
+  }
+
+  // 3) Generate a Manager Job Offer scaled by save->managerOverall (higher chance mid/late season)
+  const int w = save->season.currentWeek;
+  const int chance = (w >= 17 && w <= 22 || w >= save->season.maxWeeks - 3) ? 40 : 18;
+  if (static_cast<int>(random(1, 100)) <= chance) {
+    try {
+      int minOvr = 55;
+      int maxOvr = 74;
+      if (save->managerOverall >= 82) {
+        minOvr = 78;
+        maxOvr = 99;
+      } else if (save->managerOverall >= 70) {
+        minOvr = 72;
+        maxOvr = 81;
+      }
+      auto res = GetDB()->Query(
+          "SELECT t.id, t.name, l.name, t.logo_url FROM teams t "
+          "JOIN leagues l ON t.league_id = l.id WHERE t.id != " +
+          std::to_string(save->club.clubID) + " ORDER BY RANDOM() LIMIT 24");
+      for (unsigned int r = 0; r < res->data.size(); r++) {
+        int candID = atoi(res->data.at(r).at(0).c_str());
+        TeamData td(candID);
+        const auto& pds = td.GetPlayerData();
+        int sum = 0;
+        for (const auto& pd : pds) {
+          sum +=
+              static_cast<int>((pd->GetStat("physical_velocity") + pd->GetStat("technical_shot") +
+                                pd->GetStat("technical_shortpass")) *
+                               100.0f / 3.0f);
+        }
+        int avg = pds.empty() ? 70 : std::clamp(sum / static_cast<int>(pds.size()), 50, 95);
+        if (avg >= minOvr && avg <= maxOvr) {
+          save->pendingJobOffer.active = true;
+          save->pendingJobOffer.clubID = candID;
+          save->pendingJobOffer.clubName = res->data.at(r).at(1);
+          save->pendingJobOffer.leagueName = res->data.at(r).at(2);
+          save->pendingJobOffer.logoUrl = res->data.at(r).at(3);
+          save->pendingJobOffer.avgOvr = avg;
+          save->pendingJobOffer.transferBudget =
+              static_cast<long long>(avg) * static_cast<long long>(avg) * 12000LL;
+          save->pendingJobOffer.wageBudget = save->pendingJobOffer.transferBudget / 40;
+          db.SaveCareerData();
+          ShowJobOfferDialog();
+          return;
+        }
+      }
+    } catch (...) {
+    }
+  }
+
+  db.SaveCareerData();
+  GoMatchday();
+}
+
+void CareerHubPage::ShowJobOfferDialog() {
+  CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
+  if (!save || !save->pendingJobOffer.active)
+    return;
+  const auto& off = save->pendingJobOffer;
+
+  auto* dialog = new Gui2Dialog(windowManager, "hub_job_offer_dialog", 14, 14, 72, 72,
+                                "PROPOSTA OFICIAL DE CONTRATO (TÉCNICO)");
+  this->AddView(dialog);
+  dialog->Show();
+
+  auto* crest = new Gui2Image(windowManager, "job_offer_crest", 3, 7, 10, 14);
+  crest->LoadImage(ResolveCareerClubImage(off.logoUrl));
+  dialog->AddView(crest);
+  crest->Show();
+
+  std::string body = "O clube " + off.clubName + " (" + off.leagueName +
+                     ") convida você para assumir o comando!\n\n" +
+                     "Overall Médio do Elenco: " + std::to_string(off.avgOvr) + "\n" +
+                     "Orçamento de Transferências: " + FormatCareerMoney(off.transferBudget) +
+                     "\n" + "Orçamento Salarial Semanal: " + FormatCareerMoney(off.wageBudget) +
+                     "\n\n" + "Seu Overall Atual de Técnico (" +
+                     std::to_string(save->managerOverall) +
+                     ") e seu histórico serão mantidos ao trocar de clube.";
+  auto* textView = new Gui2Text(windowManager, "job_offer_body", 15, 7, 54, 34, 2.3f, 52, body);
+  textView->SetSize(54, 34);
+  dialog->AddView(textView);
+  textView->Show();
+
+  auto* btnAccept =
+      new Gui2Button(windowManager, "btn_job_accept", 6, 52, 28, 4.5f, "Aceitar Cargo");
+  btnAccept->SetColor(Vector3(90, 220, 125));
+  btnAccept->sig_OnClick.connect([this, dialog](...) {
+    dialog->Exit();
+    delete dialog;
+    AcceptJobOffer();
+  });
+  dialog->AddView(btnAccept);
+  btnAccept->Show();
+
+  auto* btnDecline =
+      new Gui2Button(windowManager, "btn_job_decline", 38, 52, 28, 4.5f, "Recusar Proposta");
+  btnDecline->SetColor(Vector3(235, 85, 85));
+  btnDecline->sig_OnClick.connect([this, dialog](...) {
+    dialog->Exit();
+    delete dialog;
+    DeclineJobOffer();
+  });
+  dialog->AddView(btnDecline);
+  btnDecline->Show();
+  btnAccept->SetFocus();
+}
+
+void CareerHubPage::AcceptJobOffer() {
+  auto& db = CareerDatabase::GetInstance();
+  CareerSave* save = db.GetActiveSave();
+  if (!save || !save->pendingJobOffer.active)
+    return;
+
+  const auto off = save->pendingJobOffer;
+  save->club.clubID = off.clubID;
+  save->club.clubName = off.clubName;
+  save->club.leagueName = off.leagueName;
+  save->name = off.clubName;
+  save->transferBudget = off.transferBudget;
+  save->wageBudget = off.wageBudget;
+  save->pendingJobOffer = CareerSave::JobOffer{};
+
+  // Rebuild roster from the new club's database squad while keeping managerOverall & history
+  save->roster.clear();
+  TeamData teamData(off.clubID);
+  for (const auto& pd : teamData.GetPlayerData()) {
+    PlayerCareerState cp;
+    cp.name = pd->GetFirstName().empty() ? pd->GetLastName()
+                                         : pd->GetFirstName() + " " + pd->GetLastName();
+    cp.position = pd->GetRoleName();
+    cp.preferredPosition = cp.position;
+    cp.ovr = pd->GetOverallRating();
+    cp.pot = std::min(99, cp.ovr + 6);
+    cp.age = 24;
+    cp.value = static_cast<long long>(cp.ovr) * static_cast<long long>(cp.ovr) * 5000LL;
+    cp.wage = std::max(1000LL, cp.value / 1000LL);
+    cp.databaseID = pd->GetDatabaseID();
+    cp.contract.yearsRemaining = 3;
+    cp.contract.wage = cp.wage;
+    save->roster.push_back(cp);
+  }
+  save->leagueTable.clear();
+  save->seasonWins = 0;
+  save->seasonDraws = 0;
+  save->seasonLosses = 0;
+  save->seasonGoalsFor = 0;
+  save->seasonGoalsAgainst = 0;
+  save->seasonForm.clear();
+  save->season.nationalCupEliminated = false;
+  save->season.nationalCupStatus = "Na Disputa";
+  save->season.intlCupEliminated = false;
+  save->season.intlCupStatus = "Fase de Grupos";
+
+  db.SaveCareerData();
+  db.AutoSave();
+  SwitchTab(0);
+}
+
+void CareerHubPage::DeclineJobOffer() {
+  auto& db = CareerDatabase::GetInstance();
+  CareerSave* save = db.GetActiveSave();
+  if (save) {
+    save->pendingJobOffer = CareerSave::JobOffer{};
+    db.SaveCareerData();
+  }
+  SwitchTab(m_tab);
+}
 
 void CareerHubPage::OpenSection(CareerHubSection section) {
   Properties props;

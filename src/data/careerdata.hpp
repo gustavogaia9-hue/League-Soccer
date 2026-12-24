@@ -418,6 +418,8 @@ struct CareerSave {
   std::vector<OwnerBoardObjective> boardObjectives;
   int fanBase = 50;
   int clubPrestige = 50;
+  int managerOverall = 65;
+  int managerOverallTrend = 0;  // -1=down, 0=stable, +1=up
   bool isSeasonActive = true;
   int seasonWins = 0;
   int seasonDraws = 0;
@@ -428,6 +430,17 @@ struct CareerSave {
   // Other clubs' records this season; built on the first fixture and advanced
   // one round per user fixture, so standings only ever accumulate.
   std::vector<LeagueTableEntry> leagueTable;
+
+  struct JobOffer {
+    bool active = false;
+    int clubID = 0;
+    std::string clubName;
+    std::string leagueName;
+    std::string logoUrl;
+    int avgOvr = 70;
+    long long transferBudget = 0;
+    long long wageBudget = 0;
+  } pendingJobOffer;
 
   LeagueExpansionSettings leagueSettings;
   CustomLeagueConfig customLeague;

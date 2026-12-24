@@ -57,6 +57,19 @@ std::string Serialize(const CareerSave& save, const std::vector<TransferBid>& bi
   file << "strategy=" << save.activeStrategy << "\n";
   file << "fanBase=" << save.fanBase << "\n";
   file << "clubPrestige=" << save.clubPrestige << "\n";
+  file << "managerOverall=" << save.managerOverall << "\n";
+  file << "managerOverallTrend=" << save.managerOverallTrend << "\n";
+  file << "jobOfferActive=" << (save.pendingJobOffer.active ? 1 : 0) << "\n";
+  if (save.pendingJobOffer.active) {
+    file << "jobOfferClubID=" << save.pendingJobOffer.clubID << "\n";
+    file << "jobOfferClubName=" << CareerCommon::Sanitize(save.pendingJobOffer.clubName) << "\n";
+    file << "jobOfferLeagueName=" << CareerCommon::Sanitize(save.pendingJobOffer.leagueName)
+         << "\n";
+    file << "jobOfferLogoUrl=" << CareerCommon::Sanitize(save.pendingJobOffer.logoUrl) << "\n";
+    file << "jobOfferAvgOvr=" << save.pendingJobOffer.avgOvr << "\n";
+    file << "jobOfferBudget=" << save.pendingJobOffer.transferBudget << "\n";
+    file << "jobOfferWageBudget=" << save.pendingJobOffer.wageBudget << "\n";
+  }
   file << "seasonWins=" << save.seasonWins << "\n";
   file << "seasonDraws=" << save.seasonDraws << "\n";
   file << "seasonLosses=" << save.seasonLosses << "\n";
@@ -256,6 +269,26 @@ bool Deserialize(const std::string& text, CareerSave& out, std::vector<TransferB
       fresh.fanBase = CareerCommon::SafeStoi(val);
     else if (key == "clubPrestige")
       fresh.clubPrestige = CareerCommon::SafeStoi(val);
+    else if (key == "managerOverall")
+      fresh.managerOverall = std::clamp(CareerCommon::SafeStoi(val, 65), 1, 99);
+    else if (key == "managerOverallTrend")
+      fresh.managerOverallTrend = std::clamp(CareerCommon::SafeStoi(val, 0), -1, 1);
+    else if (key == "jobOfferActive")
+      fresh.pendingJobOffer.active = (val == "1");
+    else if (key == "jobOfferClubID")
+      fresh.pendingJobOffer.clubID = CareerCommon::SafeStoi(val);
+    else if (key == "jobOfferClubName")
+      fresh.pendingJobOffer.clubName = val;
+    else if (key == "jobOfferLeagueName")
+      fresh.pendingJobOffer.leagueName = val;
+    else if (key == "jobOfferLogoUrl")
+      fresh.pendingJobOffer.logoUrl = val;
+    else if (key == "jobOfferAvgOvr")
+      fresh.pendingJobOffer.avgOvr = CareerCommon::SafeStoi(val, 70);
+    else if (key == "jobOfferBudget")
+      fresh.pendingJobOffer.transferBudget = CareerCommon::SafeStoll(val);
+    else if (key == "jobOfferWageBudget")
+      fresh.pendingJobOffer.wageBudget = CareerCommon::SafeStoll(val);
     else if (key == "seasonWins")
       fresh.seasonWins = CareerCommon::SafeStoi(val);
     else if (key == "seasonDraws")

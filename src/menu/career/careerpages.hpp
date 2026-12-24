@@ -11,6 +11,8 @@
 #include "utils/gui2/widgets/editline.hpp"
 #include "utils/gui2/widgets/frame.hpp"
 #include "utils/gui2/widgets/grid.hpp"
+#include "utils/gui2/widgets/iconselector.hpp"
+#include "utils/gui2/widgets/image.hpp"
 #include "utils/gui2/widgets/pulldown.hpp"
 #include "utils/gui2/widgets/table.hpp"
 #include "utils/gui2/widgets/text.hpp"
@@ -46,29 +48,45 @@ public:
 protected:
   void StartCareer();
   void RefreshTeamSelect();
+  void UpdateClubCard();
 
 private:
   std::string m_mode;
-  Gui2Pulldown* leagueSelectPulldown = nullptr;
-  Gui2Pulldown* teamSelectPulldown = nullptr;
+  Gui2IconSelector* competitionSelector = nullptr;
+  Gui2IconSelector* teamSelector = nullptr;
   Gui2Pulldown* budgetSelectPulldown = nullptr;
   Gui2EditLine* managerNameInput = nullptr;
+  Gui2Image* clubCrestImage = nullptr;
+  Gui2Caption* clubTitleCaption = nullptr;
+  Gui2Caption* clubStatsCaption = nullptr;
   std::string m_selectedLeagueID = "0";
-  std::string m_selectedTeamID;
+  std::string m_selectedTeamID = "0";
   int m_budgetMultiplier = 1;
 };
 
-// Career hub: season info, budget, objectives
+// Career hub: PES Master League layout with 6 tabs, spotlight, status, mini-calendar & job offers
 class CareerHubPage : public Gui2Page {
 public:
   CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
   virtual ~CareerHubPage();
+  void ProcessJoystickEvent(JoystickEvent* event) override;
 
 private:
+  int m_tab = 0;  // 0=Avançar, 1=Time, 2=Negociação, 3=Info Clube, 4=Base Dados, 5=Sistema
+  int m_newsPage = 0;
   CareerHubSection m_section = CareerHubSection::OVERVIEW;
   Gui2Caption* m_feedback = nullptr;
+  Gui2Caption* m_newsHeadline = nullptr;
+  Gui2Text* m_newsBody = nullptr;
+  Gui2Caption* m_newsPageBadge = nullptr;
   Gui2Grid* m_messages = nullptr;
   Gui2Text* m_unreadSummary = nullptr;
+  void SwitchTab(int tabIndex);
+  void ToggleNewsPage();
+  void AdvanceTime();
+  void ShowJobOfferDialog();
+  void AcceptJobOffer();
+  void DeclineJobOffer();
   void OpenSection(CareerHubSection section);
   void OpenTool(CareerHubAction action);
   void OpenInboxItem(size_t index);

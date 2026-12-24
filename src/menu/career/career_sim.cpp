@@ -450,6 +450,18 @@ void ApplyMatchResult(CareerSave& save, CareerCommon::CareerEvents& events, int 
   events.AddEvent("matchday", summary, reputationDelta, false);
   events.ModifyBoardConfidence(reputationDelta);
 
+  // Dynamic Manager Overall (1-99) and trend arrow
+  const int prevMgrOvr = save.managerOverall;
+  int ovrDelta = 0;
+  if (isWin) {
+    ovrDelta = (homeGoals - awayGoals >= 2) ? 2 : 1;
+  } else if (!isDraw) {
+    ovrDelta = -1;
+  }
+  save.managerOverall = ClampInt(save.managerOverall + ovrDelta, 1, 99);
+  save.managerOverallTrend =
+      (save.managerOverall > prevMgrOvr) ? 1 : ((save.managerOverall < prevMgrOvr) ? -1 : 0);
+
   // Squad-wide match form regression; fitness drops for starters/subbed-in
   // players and recovers for rested bench players.
   for (auto& player : save.roster) {
@@ -1032,16 +1044,22 @@ void AdvanceSeason(CareerSave& save, CareerCommon::CareerEvents& events,
   // Title achievement and board feedback
   if (userPos == 1) {
     save.legacyStats["titles"]++;
+    save.managerOverall = ClampInt(save.managerOverall + 5, 1, 99);
+    save.managerOverallTrend = 1;
     events.AddEvent(
         "trophy",
         TRF("career_event_champions", {save.name, std::to_string(save.season.currentSeason)}), 5,
         true);
     events.ModifyBoardConfidence(15);
   } else if (userPos <= 4) {
+    save.managerOverall = ClampInt(save.managerOverall + 2, 1, 99);
+    save.managerOverallTrend = 1;
     events.AddEvent("champions", TRF("career_event_continental", {std::to_string(userPos)}), 3,
                     true);
     events.ModifyBoardConfidence(8);
   } else if (userPos >= 18) {
+    save.managerOverall = ClampInt(save.managerOverall - 4, 1, 99);
+    save.managerOverallTrend = -1;
     events.AddEvent("warning", TRF("career_event_relegation_zone", {std::to_string(userPos)}), -3,
                     true);
     events.ModifyBoardConfidence(-15);
