@@ -145,7 +145,7 @@ void Gui2Task::ProcessEvents() {
     bool stick = false;
     for (int i = 0; i < _JOYSTICK_MAXAXES; i++) {
       axes[i] = UserEventManager::GetInstance().GetJoystickAxis(j, i);
-      if (fabs(axes[i]) > 0.2) {
+      if (fabs(axes[i]) > 0.18f) {
         stick = true;
         prevAxisState[j][i] = true;
       } else {
@@ -176,7 +176,9 @@ void Gui2Task::ProcessEvents() {
       stick1Direction += Vector3(-1, 0, 0);
     if (UserEventManager::GetInstance().GetJoyButtonState(j, 17))
       stick1Direction += Vector3(1, 0, 0);
-    if (stickRepeat[j].Update(stick1Direction.GetLength() != 0, now_ms)) {
+    const bool stickOrDpadHeld =
+        fabs(stick1Direction.coords[0]) > 0.20f || fabs(stick1Direction.coords[1]) > 0.20f;
+    if (stickRepeat[j].Update(stickOrDpadHeld, now_ms)) {
       SetActiveJoystickID(j);
       wEvent->SetDirection(stick1Direction);
       needsWindowingEvent = true;

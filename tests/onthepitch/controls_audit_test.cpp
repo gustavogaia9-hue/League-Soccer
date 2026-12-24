@@ -145,11 +145,14 @@ TEST(ControlsAudit, FifaPresetSwapsShootLobAndSprint) {
   EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_LongPass), e_ControllerButton_Y);
   EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_Sprint), e_ControllerButton_R2);
   EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_Dribble), e_ControllerButton_R1);
-  // Defending is the same in both layouts.
-  for (e_ButtonFunction f : {e_ButtonFunction_Pressure, e_ButtonFunction_Sliding,
-                             e_ButtonFunction_TeamPressure, e_ButtonFunction_KeeperRush}) {
-    EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, f), PresetButtonFor(GamepadPreset::Pes, f));
-  }
+  // FIFA/EA FC defending: A contain/press, X (Square) slide tackle, B (Circle) standing tackle/team
+  // pressure.
+  EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_Pressure), e_ControllerButton_A);
+  EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_Sliding), e_ControllerButton_X);
+  EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_TeamPressure),
+            e_ControllerButton_B);
+  EXPECT_EQ(PresetButtonFor(GamepadPreset::Fifa, e_ButtonFunction_KeeperRush),
+            e_ControllerButton_Y);
   // Unknown saved values fall back to PES.
   EXPECT_EQ(controlpresets::GamepadPresetFromInt(7), GamepadPreset::Pes);
   EXPECT_EQ(controlpresets::GamepadPresetFromInt(1), GamepadPreset::Fifa);

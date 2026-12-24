@@ -164,9 +164,9 @@ void Gui2IconSelector::ProcessWindowingEvent(WindowingEvent* event) {
   if (visibleSelectedEntry == (float)selectedEntry) {
     Vector3 direction = event->GetDirection();
     int xoffset = 0;
-    if (direction.coords[0] < -0.75)
+    if (direction.coords[0] < -0.22)
       xoffset = -1;
-    if (direction.coords[0] > 0.75)
+    if (direction.coords[0] > 0.22)
       xoffset = 1;
     if (xoffset != 0)
       event->Accept();

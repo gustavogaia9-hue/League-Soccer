@@ -34,7 +34,7 @@ bool MoveFocusDirectionally(Gui2WindowManager* windowManager, Gui2View* page,
 
   const bool horizontal = std::fabs(direction.coords[0]) > std::fabs(direction.coords[1]);
   const float axis = horizontal ? direction.coords[0] : direction.coords[1];
-  if (std::fabs(axis) < 0.75f)
+  if (std::fabs(axis) < 0.22f)
     return false;
 
   float currentX, currentY, currentW, currentH;

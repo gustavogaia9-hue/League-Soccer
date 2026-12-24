@@ -40,6 +40,8 @@ Player::Player(Team* team, PlayerData* playerData)
   buf_debugCaption = "debug";
   nameCaption = nullptr;
   debugCaption = nullptr;
+  cursorIndicator = nullptr;
+  lastCursorColor = Vector3(-1, -1, -1);
 
   triggerControlledBallCollision = false;
 
@@ -59,6 +61,8 @@ Player::~Player() {
     menuTask->GetWindowManager()->MarkForDeletion(nameCaption);
   if (debugCaption)
     menuTask->GetWindowManager()->MarkForDeletion(debugCaption);
+  if (cursorIndicator)
+    menuTask->GetWindowManager()->MarkForDeletion(cursorIndicator);
   menuTask.reset();
   if (Verbose())
     printf("done\n");
@@ -111,6 +115,10 @@ void Player::Activate(boost::intrusive_ptr<Node> humanoidSourceNode,
   debugCaption = new Gui2Caption(GetMenuTask()->GetWindowManager(),
                                  "game_player_debug_" + int_to_str(id), 0, 0, 1, 1.6, "debug");
   GetMenuTask()->GetWindowManager()->GetRoot()->AddView(debugCaption);
+  cursorIndicator = new Gui2Image(GetMenuTask()->GetWindowManager(),
+                                  "game_player_cursor_" + int_to_str(id), 0, 0, 1.8f, 2.0f);
+  GetMenuTask()->GetWindowManager()->GetRoot()->AddView(cursorIndicator);
+  lastCursorColor = Vector3(-1, -1, -1);
 
   CastHumanoid()->ResetPosition(
       GetFormationEntry().position * 25 * Vector3(-team->GetSide(), -team->GetSide(), 0),
@@ -124,8 +132,11 @@ void Player::Deactivate() {
 
   menuTask->GetWindowManager()->MarkForDeletion(nameCaption);
   menuTask->GetWindowManager()->MarkForDeletion(debugCaption);
+  if (cursorIndicator)
+    menuTask->GetWindowManager()->MarkForDeletion(cursorIndicator);
   nameCaption = nullptr;
   debugCaption = nullptr;
+  cursorIndicator = nullptr;
 
   if (team->IsHumanControlled(this->GetID())) {
     team->DeselectPlayer(this);  // don't want any humangamer to have control of this player anymore
@@ -495,52 +506,51 @@ void Player::Put2D() {
   }
 
   if (fetchedbuf_nameCaptionShowCondition) {
-    // Vector3 captionPos3D = fetchedbuf_nameCaptionPos;
-    // Vector3 captionPos2D = GetProjectedCoord(captionPos3D, match->GetCamera());
-    Vector3 captionPos3D =
-        GetProjectedCoord(GetGeomPosition() + Vector3(0, 0.5f, 2.4f),
-                          match->GetCamera());  // geom pos because in Put2D, we cannot access
-                                                // normal class vars (because multithreading)
+    Vector3 cursorPos3D =
+        GetProjectedCoord(GetGeomPosition() + Vector3(0, 0, 2.2f), match->GetCamera());
+    float bobOffset = std::sin(match->GetActualTime_ms() * 0.01f) * 0.3f;
+    cursorPos3D.coords[1] -= bobOffset;
+
+    if (cursorIndicator && cursorIndicator->GetImage2D()) {
+      if (fetchedbuf_playerColor != lastCursorColor) {
+        int imgW = 0, imgH = 0;
+        cursorIndicator->GetImage2D()->GetSize(imgW, imgH);
+        if (imgW > 2 && imgH > 2) {
+          cursorIndicator->GetImage2D()->DrawRectangle(0, 0, imgW, imgH, Vector3(0, 0, 0), 0);
+          Triangle tri;
+          tri.SetVertex(0, Vector3(1, 1, 0));
+          tri.SetVertex(1, Vector3(imgW - 2, 1, 0));
+          tri.SetVertex(2, Vector3(imgW * 0.5f, imgH - 2, 0));
+          cursorIndicator->GetImage2D()->DrawTriangle(tri, fetchedbuf_playerColor, 245);
+
+          Line l1, l2, l3;
+          l1.SetVertex(0, tri.GetVertex(0));
+          l1.SetVertex(1, tri.GetVertex(1));
+          l2.SetVertex(0, tri.GetVertex(1));
+          l2.SetVertex(1, tri.GetVertex(2));
+          l3.SetVertex(0, tri.GetVertex(2));
+          l3.SetVertex(1, tri.GetVertex(0));
+          cursorIndicator->GetImage2D()->DrawLine(l1, Vector3(0, 0, 0), 245);
+          cursorIndicator->GetImage2D()->DrawLine(l2, Vector3(0, 0, 0), 245);
+          cursorIndicator->GetImage2D()->DrawLine(l3, Vector3(0, 0, 0), 245);
+          cursorIndicator->GetImage2D()->OnChange();
+          lastCursorColor = fetchedbuf_playerColor;
+        }
+      }
+      cursorIndicator->SetPosition(cursorPos3D.coords[0] - 0.9f, cursorPos3D.coords[1] - 2.0f);
+      cursorIndicator->Show();
+    }
+
     float w, h;
     nameCaption->GetSize(w, h);
     nameCaption->SetColor(fetchedbuf_playerColor);
     nameCaption->SetOutlineColor(fetchedbuf_playerColor * 0.4f);
-
-    // Draw an overhead triangle cursor pointing down at the player
-    int cx, cy;
-    GetDebugOverlayCoord(match, GetGeomPosition() + Vector3(0, 0, 2.1f), cx, cy);
-
-    Triangle cursorTri;
-    // Animate the cursor bobbing up and down slightly using match time
-    float bobOffset = std::sin(match->GetActualTime_ms() * 0.01f) * 3.0f;
-    cy -= (int)bobOffset;
-
-    cursorTri.SetVertex(0, Vector3(cx - 7, cy - 12, 0));
-    cursorTri.SetVertex(1, Vector3(cx + 7, cy - 12, 0));
-    cursorTri.SetVertex(2, Vector3(cx, cy, 0));
-
-    // Draw filled cursor and a subtle black outline
-    if (GetDebugOverlay()) {
-      GetDebugOverlay()->DrawTriangle(cursorTri, fetchedbuf_playerColor, 220);
-
-      Line l1, l2, l3;
-      l1.SetVertex(0, cursorTri.GetVertex(0));
-      l1.SetVertex(1, cursorTri.GetVertex(1));
-      l2.SetVertex(0, cursorTri.GetVertex(1));
-      l2.SetVertex(1, cursorTri.GetVertex(2));
-      l3.SetVertex(0, cursorTri.GetVertex(2));
-      l3.SetVertex(1, cursorTri.GetVertex(0));
-      GetDebugOverlay()->DrawLine(l1, Vector3(0, 0, 0), 220);
-      GetDebugOverlay()->DrawLine(l2, Vector3(0, 0, 0), 220);
-      GetDebugOverlay()->DrawLine(l3, Vector3(0, 0, 0), 220);
-    }
-
-    // Place the name caption slightly above the bobbing cursor
-    nameCaption->SetPosition(cx - w * 0.5f, cy - 16 - h);
-
+    nameCaption->SetPosition(cursorPos3D.coords[0] - w * 0.5f, cursorPos3D.coords[1] - 2.2f - h);
     nameCaption->SetCaption(fetchedbuf_nameCaption);
     nameCaption->Show();
   } else {
+    if (cursorIndicator)
+      cursorIndicator->Hide();
     nameCaption->Hide();
   }
 
@@ -563,6 +573,8 @@ void Player::Hide2D() {
   if (fetchedbuf_nameCaptionShowCondition) {
     assert(nameCaption);
     nameCaption->Hide();
+    if (cursorIndicator)
+      cursorIndicator->Hide();
   }
   if (fetchedbuf_debugCaptionShowCondition) {
     assert(debugCaption);

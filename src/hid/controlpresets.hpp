@@ -55,14 +55,14 @@ inline e_ControllerButton PresetButtonFor(GamepadPreset preset, e_ButtonFunction
     case e_ButtonFunction_HighPass:
       return fifa ? e_ControllerButton_X : e_ControllerButton_B;
     case e_ButtonFunction_Sliding:
-      return e_ControllerButton_B;
+      return fifa ? e_ControllerButton_X : e_ControllerButton_B;
     case e_ButtonFunction_ShortPass:
     case e_ButtonFunction_Pressure:
       return e_ControllerButton_A;
     case e_ButtonFunction_Shot:
       return fifa ? e_ControllerButton_B : e_ControllerButton_X;
     case e_ButtonFunction_TeamPressure:
-      return e_ControllerButton_X;
+      return fifa ? e_ControllerButton_B : e_ControllerButton_X;
     case e_ButtonFunction_Switch:
       return e_ControllerButton_L1;
     case e_ButtonFunction_Special:

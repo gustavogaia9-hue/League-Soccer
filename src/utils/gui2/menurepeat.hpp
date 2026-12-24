@@ -20,8 +20,8 @@ namespace blunted {
 // press, then after an initial delay a steady step rate while it stays held.
 // Independent of OS key-repeat settings and of the GUI tick rate.
 struct MenuRepeat {
-  static constexpr unsigned long kInitialDelay_ms = 400;
-  static constexpr unsigned long kInterval_ms = 110;
+  static constexpr unsigned long kInitialDelay_ms = 320;
+  static constexpr unsigned long kInterval_ms = 100;
 
   // Returns true when a navigation step should fire this tick.
   bool Update(bool held, unsigned long now_ms) {

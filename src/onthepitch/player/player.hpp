@@ -5,6 +5,7 @@
 #include "humanoid/humanoid.hpp"
 #include "playerbase.hpp"
 #include "utils/gui2/widgets/caption.hpp"
+#include "utils/gui2/widgets/image.hpp"
 
 class Match;
 class Team;
@@ -147,6 +148,8 @@ protected:
 
   Gui2Caption* nameCaption;
   Gui2Caption* debugCaption;
+  Gui2Image* cursorIndicator;
+  Vector3 lastCursorColor;
 
   std::shared_ptr<MenuTask> menuTask;
 

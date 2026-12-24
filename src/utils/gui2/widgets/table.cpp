@@ -179,9 +179,9 @@ void Gui2Table::ProcessWindowingEvent(WindowingEvent* event) {
     return;
   }
   const Vector3 direction = event->GetDirection();
-  if (direction.coords[1] < -0.75f && selectedRow > 0) {
+  if (direction.coords[1] < -0.22f && selectedRow > 0) {
     SetSelectedRow(selectedRow - 1);
-  } else if (direction.coords[1] > 0.75f && selectedRow + 1 < static_cast<int>(rows.size())) {
+  } else if (direction.coords[1] > 0.22f && selectedRow + 1 < static_cast<int>(rows.size())) {
     SetSelectedRow(selectedRow + 1);
   } else if (event->IsActivate()) {
     windowManager->PlayClickSound();

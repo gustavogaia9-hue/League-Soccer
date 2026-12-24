@@ -330,7 +330,7 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
 
     // interfere?
     bool byAnyMeans = false;
-    if (hid->GetButton(e_ButtonFunction_Pressure))
+    if (hid->GetButton(e_ButtonFunction_Pressure) || hid->GetButton(e_ButtonFunction_TeamPressure))
       byAnyMeans = true;
     _InterfereCommand(commandQueue, byAnyMeans);
   }
@@ -339,7 +339,8 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
   bool forceMagnet = false;
   bool extraHaste = false;
   if (!IsSuperCancelling()) {
-    if (actionMode != 2 && hid->GetButton(e_ButtonFunction_Pressure)) {
+    if (actionMode != 2 && (hid->GetButton(e_ButtonFunction_Pressure) ||
+                            hid->GetButton(e_ButtonFunction_TeamPressure))) {
       forceMagnet = true;
       extraHaste = true;
     }
@@ -453,6 +454,12 @@ void HumanController::Process() {
         possessionContext -= 0.15f;
       if (hid->GetButton(e_ButtonFunction_TeamPressure))
         possessionContext -= 0.15f;
+
+      if (!team->HasPossession() && !CastPlayer()->HasPossession() &&
+          (hid->GetButton(e_ButtonFunction_Pressure) || hid->GetButton(e_ButtonFunction_Sliding) ||
+           hid->GetButton(e_ButtonFunction_TeamPressure))) {
+        possessionContext -= 0.45f;
+      }
 
       if (match->GetBall()->Predict(0).coords[2] > 1.5f)
         possessionContext += 0.2f;

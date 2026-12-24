@@ -228,13 +228,13 @@ void Gui2Grid::ProcessWindowingEvent(WindowingEvent* event) {
   Vector3 direction = event->GetDirection();
   int xoffset = 0;
   int yoffset = 0;
-  if (direction.coords[0] < -0.75)
+  if (direction.coords[0] < -0.22)
     xoffset = -1;
-  if (direction.coords[0] > 0.75)
+  if (direction.coords[0] > 0.22)
     xoffset = 1;
-  if (direction.coords[1] < -0.75)
+  if (direction.coords[1] < -0.22)
     yoffset = -1;
-  if (direction.coords[1] > 0.75)
+  if (direction.coords[1] > 0.22)
     yoffset = 1;
 
   if (xoffset != 0 || yoffset != 0)
