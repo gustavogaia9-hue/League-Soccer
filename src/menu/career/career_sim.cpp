@@ -68,9 +68,16 @@ std::vector<int> SelectMatchSquad(const CareerSave& save) {
   auto picked = [&squad](int index) {
     return std::find(squad.begin(), squad.end(), index) != squad.end();
   };
-  // A Player-mode career always fields the user's footballer.
-  if (const PlayerCareerState* controlled = ControlledCareerPlayer(save))
-    squad.push_back(static_cast<int>(controlled - save.roster.data()));
+  auto eligible = [&save](int index) {
+    const auto& p = save.roster[index];
+    return p.suspendedMatches <= 0 && p.suspendedSeasons <= 0 && !p.isOnLoan;
+  };
+  // A Player-mode career always fields the user's footballer (unless suspended).
+  if (const PlayerCareerState* controlled = ControlledCareerPlayer(save)) {
+    const int idx = static_cast<int>(controlled - save.roster.data());
+    if (eligible(idx))
+      squad.push_back(idx);
+  }
   // One goalkeeper, then the strongest outfielders; extra keepers only if the
   // squad is short of outfielders.
   const bool hasKeeper = std::any_of(squad.begin(), squad.end(), [&save](int index) {
@@ -78,7 +85,7 @@ std::vector<int> SelectMatchSquad(const CareerSave& save) {
   });
   if (!hasKeeper) {
     for (int index : order) {
-      if (save.roster[index].preferredPosition == "GK") {
+      if (eligible(index) && save.roster[index].preferredPosition == "GK") {
         squad.push_back(index);
         break;
       }
@@ -87,7 +94,13 @@ std::vector<int> SelectMatchSquad(const CareerSave& save) {
   for (int index : order) {
     if (squad.size() >= kMatchSquadSize)
       break;
-    if (!picked(index) && save.roster[index].preferredPosition != "GK")
+    if (!picked(index) && eligible(index) && save.roster[index].preferredPosition != "GK")
+      squad.push_back(index);
+  }
+  for (int index : order) {
+    if (squad.size() >= kMatchSquadSize)
+      break;
+    if (!picked(index) && eligible(index))
       squad.push_back(index);
   }
   for (int index : order) {
@@ -476,9 +489,76 @@ void ApplyMatchResult(CareerSave& save, CareerCommon::CareerEvents& events, int 
     if (appeared[i]) {
       RecordAppearance(save.roster[i], goals[i], assists[i]);
       save.roster[i].fitness = ClampInt(save.roster[i].fitness - RandomInt(8, 14), 10, 100);
+      save.roster[i].morale = ClampInt(save.roster[i].morale + 1, 10, 100);
     } else {
+      if (save.roster[i].suspendedMatches > 0)
+        save.roster[i].suspendedMatches--;
       save.roster[i].fitness = ClampInt(save.roster[i].fitness + RandomInt(6, 11), 10, 100);
+      if (save.roster[i].ovr >= 76 && !save.roster[i].isOnLoan) {
+        save.roster[i].morale = ClampInt(save.roster[i].morale - 2, 10, 100);
+        if (save.roster[i].morale < 30)
+          save.roster[i].contract.transferListed = true;
+      }
     }
+  }
+  save.season.transferWindowOpen =
+      (save.season.currentWeek <= 4 ||
+       (save.season.currentWeek >= 19 && save.season.currentWeek <= 22));
+
+  // National Cup (Knockout weeks: 6, 12, 18, 24, 30)
+  const int w = save.season.currentWeek;
+  if (!save.season.nationalCupEliminated && (w == 6 || w == 12 || w == 18 || w == 24 || w == 30)) {
+    const char* phaseName = (w == 6)    ? "1ª Fase"
+                            : (w == 12) ? "Oitavas"
+                            : (w == 18) ? "Quartas"
+                            : (w == 24) ? "Semifinal"
+                                        : "Final";
+    const bool advance = isWin || (RandomInt(1, 100) <= 58);
+    if (!advance) {
+      save.season.nationalCupEliminated = true;
+      save.season.nationalCupStatus = std::string("Eliminado na ") + phaseName;
+      events.AddEvent("cup", save.season.nationalCupStatus + " (Copa Nacional)", -1, false);
+    } else if (w == 30) {
+      save.season.nationalCupStatus = "Campeão";
+      events.AddEvent("trophy", "Campeão da Copa Nacional!", 4, true);
+    } else {
+      save.season.nationalCupStatus = std::string("Classificado (") + phaseName + ")";
+    }
+  } else if (save.season.nationalCupEliminated &&
+             (w == 6 || w == 12 || w == 18 || w == 24 || w == 30)) {
+    // Eliminated club has a free midweek date to recover fitness
+    for (auto& player : save.roster)
+      player.fitness = ClampInt(player.fitness + 5, 10, 100);
+  }
+
+  // International Cup (Groups: 4,8,12,16,20,24 | Knockout: 27,30,33,36)
+  if (!save.season.intlCupEliminated && (w == 24 || w == 27 || w == 30 || w == 33 || w == 36)) {
+    const char* phaseName = (w == 24)   ? "Fase de Grupos"
+                            : (w == 27) ? "Oitavas"
+                            : (w == 30) ? "Quartas"
+                            : (w == 33) ? "Semifinal"
+                                        : "Final";
+    const bool advance = isWin || (RandomInt(1, 100) <= 55);
+    if (!advance) {
+      save.season.intlCupEliminated = true;
+      save.season.intlCupStatus = std::string("Eliminado na ") + phaseName;
+      events.AddEvent("cup", save.season.intlCupStatus + " (Copa Continental)", -1, false);
+    } else if (w == 36) {
+      save.season.intlCupStatus = "Campeão";
+      events.AddEvent("trophy", "Campeão Continental!", 5, true);
+    } else {
+      save.season.intlCupStatus = std::string("Classificado (") + phaseName + ")";
+    }
+  } else if (save.season.intlCupEliminated && (w == 27 || w == 30 || w == 33 || w == 36)) {
+    for (auto& player : save.roster)
+      player.fitness = ClampInt(player.fitness + 5, 10, 100);
+  }
+
+  // Club World Cup / Intercontinental Final (week 38)
+  if (w >= save.season.maxWeeks && !save.season.intlCupEliminated &&
+      !save.season.clubWorldCupPlayed) {
+    save.season.clubWorldCupPlayed = true;
+    events.AddEvent("trophy", "Disputou a Final do Mundial de Clubes!", 4, true);
   }
 }
 
@@ -486,6 +566,27 @@ void RecoverFitnessForRestDays(CareerSave& save, int days) {
   const int recovery = std::max(1, days) * 5;
   for (auto& player : save.roster) {
     player.fitness = ClampInt(player.fitness + recovery, 10, 100);
+  }
+}
+
+void ApplyMatchCards(CareerSave& save, const std::vector<std::pair<int, int>>& playerCards) {
+  for (const auto& [dbID, cards] : playerCards) {
+    if (cards <= 0)
+      continue;
+    for (auto& p : save.roster) {
+      if (p.databaseID != dbID)
+        continue;
+      if (cards >= 2) {
+        p.suspendedSeasons = std::max(p.suspendedSeasons, 1);
+      } else {
+        p.yellowCardsAccumulated++;
+        if (p.yellowCardsAccumulated >= 3) {
+          p.yellowCardsAccumulated = 0;
+          p.suspendedMatches += 1;
+        }
+      }
+      break;
+    }
   }
 }
 
@@ -903,8 +1004,24 @@ void AdvanceSeason(CareerSave& save, CareerCommon::CareerEvents& events,
   record.wonTitle = (userPos == 1);
   save.history.push_back(record);
 
-  // Prize money award
-  long long prizeMoney = CalculateSeasonPrizeMoney(userPos);
+  // Proportional prize money awards: League + National Cup + International Cup + Club World Cup
+  long long leaguePrize = CalculateSeasonPrizeMoney(userPos);
+  long long cupPrizes = 0;
+  if (!save.season.nationalCupEliminated) {
+    cupPrizes += 12000000LL;  // National Cup champion / finalist bonus
+  } else {
+    cupPrizes += 2500000LL;  // Participation / early rounds
+  }
+  if (!save.season.intlCupEliminated) {
+    cupPrizes += 35000000LL;  // Continental Cup (UCL / Libertadores) bonus
+  } else if (userPos <= 6) {
+    cupPrizes += 8000000LL;  // Group stage / qualification revenue
+  }
+  if (save.season.clubWorldCupPlayed && !save.season.intlCupEliminated) {
+    cupPrizes += 50000000LL;  // Club World Cup / Intercontinental bonus
+  }
+  long long prizeMoney = leaguePrize + cupPrizes;
+  save.season.totalSeasonPrizes = prizeMoney;
   save.transferBudget += prizeMoney;
   events.AddEvent(
       "finance",
@@ -947,6 +1064,13 @@ void AdvanceSeason(CareerSave& save, CareerCommon::CareerEvents& events,
     ProcessPlayerGrowth(*it, &save);
     UpdatePlayerValue(*it);
     it->matchesPlayed = 0;
+    it->suspendedSeasons = 0;
+    it->suspendedMatches = 0;
+    it->yellowCardsAccumulated = 0;
+    if (it->isOnLoan && save.season.currentSeason >= it->loanReturnSeason) {
+      it->isOnLoan = false;
+      it->ovr = std::min(it->pot, it->ovr + RandomInt(2, 4));
+    }
 
     if (it->contract.yearsRemaining <= 0) {
       if (save.roster.size() > 14) {
@@ -1010,6 +1134,12 @@ void AdvanceSeason(CareerSave& save, CareerCommon::CareerEvents& events,
   save.season.currentWeek = 1;
   save.season.inPreseason = true;
   save.season.transferWindowOpen = true;
+  save.season.nationalCupEliminated = false;
+  save.season.nationalCupStatus = "Na Disputa";
+  save.season.intlCupEliminated = false;
+  save.season.intlCupStatus = "Fase de Grupos";
+  save.season.clubWorldCupPlayed = false;
+  save.season.totalSeasonPrizes = 0;
   save.trainingPoints = (save.mode == CareerMode::COACH) ? 20 : 10;
   save.availableSponsorOffers.clear();
   bids.clear();

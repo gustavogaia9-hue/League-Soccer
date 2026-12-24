@@ -78,6 +78,12 @@ std::string Serialize(const CareerSave& save, const std::vector<TransferBid>& bi
   file << "maxWeeks=" << save.season.maxWeeks << "\n";
   file << "inPreseason=" << save.season.inPreseason << "\n";
   file << "transferWindowOpen=" << save.season.transferWindowOpen << "\n";
+  file << "nationalCupEliminated=" << (save.season.nationalCupEliminated ? 1 : 0) << "\n";
+  file << "nationalCupStatus=" << CareerCommon::Sanitize(save.season.nationalCupStatus) << "\n";
+  file << "intlCupEliminated=" << (save.season.intlCupEliminated ? 1 : 0) << "\n";
+  file << "intlCupStatus=" << CareerCommon::Sanitize(save.season.intlCupStatus) << "\n";
+  file << "clubWorldCupPlayed=" << save.season.clubWorldCupPlayed << "\n";
+  file << "totalSeasonPrizes=" << save.season.totalSeasonPrizes << "\n";
   file << "financeSnapshot=" << save.finances.totalRevenue << "|" << save.finances.totalExpenses
        << "|" << save.finances.matchDayIncome << "|" << save.finances.sponsorIncome << "|"
        << save.finances.merchandiseIncome << "|" << save.finances.tvRevenue << "|"
@@ -282,6 +288,18 @@ bool Deserialize(const std::string& text, CareerSave& out, std::vector<TransferB
       fresh.season.inPreseason = val == "1";
     else if (key == "transferWindowOpen")
       fresh.season.transferWindowOpen = val == "1";
+    else if (key == "nationalCupEliminated")
+      fresh.season.nationalCupEliminated = val == "1";
+    else if (key == "nationalCupStatus")
+      fresh.season.nationalCupStatus = val;
+    else if (key == "intlCupEliminated")
+      fresh.season.intlCupEliminated = val == "1";
+    else if (key == "intlCupStatus")
+      fresh.season.intlCupStatus = val;
+    else if (key == "clubWorldCupPlayed")
+      fresh.season.clubWorldCupPlayed = CareerCommon::SafeStoi(val);
+    else if (key == "totalSeasonPrizes")
+      fresh.season.totalSeasonPrizes = CareerCommon::SafeStoll(val);
     else if (key == "stadiumRevenue")
       fresh.stadium.matchDayRevenue = CareerCommon::SafeStoll(val);
     else if (key == "stadiumMaintenance")

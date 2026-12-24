@@ -45,6 +45,8 @@ public:
   void TacticsMenuOnChange(Gui2Slider* slider, int id);
   void SaveTactics();
 
+  void GoTakersMenu();
+
 protected:
   int teamID;
 
@@ -53,12 +55,17 @@ protected:
   Gui2Grid* gridNav;
   Gui2Button* buttonLineup;
   Gui2Button* buttonTactics;
+  Gui2Button* buttonTakers;
 
   std::unique_ptr<TeamData> ownedTeamData;
   TeamData* teamData;
 
   GamePlanSubMenu* lineupMenu;
   GamePlanSubMenu* tacticsMenu;
+  GamePlanSubMenu* takersMenu = nullptr;
+  int penaltyTakerIdx = 10;
+  int freekickTakerIdx = 8;
+  int cornerTakerIdx = 7;
 
   std::vector<TacticsSlider> tacticsSliders;
 

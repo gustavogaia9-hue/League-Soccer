@@ -387,9 +387,18 @@ void GameOverPage::GoMainMenu() {
   if (!leagueMatchPlayed && CareerDatabase::GetInstance().HasPendingFixture()) {
     auto* matchData = match ? match->GetMatchData() : nullptr;
     if (matchData) {
+      std::vector<std::pair<int, int>> userCards;
+      const int userTeamIdx = CareerDatabase::GetInstance().GetPendingFixture().isHome ? 0 : 1;
+      if (match->GetTeam(userTeamIdx)) {
+        for (const auto& p : match->GetTeam(userTeamIdx)->GetAllPlayers()) {
+          if (p && p->GetPlayerData() && p->GetCards() > 0) {
+            userCards.emplace_back(p->GetPlayerData()->GetDatabaseID(), p->GetCards());
+          }
+        }
+      }
       resumeCareer = CareerDatabase::GetInstance().ConsumePlayedFixture(
           matchData->GetGoalCount(0), matchData->GetGoalCount(1), matchData->GetGoalScorers(0),
-          matchData->GetGoalScorers(1));
+          matchData->GetGoalScorers(1), userCards);
       if (!resumeCareer) {
         buttonOkay->SetCaption(TR("career_save_retry"));
         buttonOkay->SetFocus();

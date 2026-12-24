@@ -4,6 +4,7 @@
 #include <boost/signals2.hpp>
 
 #include "utils/gui2/page.hpp"
+#include "utils/gui2/widgets/caption.hpp"
 #include "utils/gui2/windowmanager.hpp"
 
 class Match;
@@ -31,6 +32,10 @@ protected:
   Match* match;
   unsigned long matchReadyTime_ms;
   bool autoQuitTriggered;
+  Gui2Caption* mentalityCaption = nullptr;
+  int mentalityIndex = 2;
+  bool prevDpadLeft = false;
+  bool prevDpadRight = false;
 
   boost::signals2::connection conn_MatchPhaseChange;
   boost::signals2::connection conn_ShortReplayMoment;

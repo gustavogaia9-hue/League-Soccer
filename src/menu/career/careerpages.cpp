@@ -6,6 +6,7 @@
 #include "../../data/playerdata.hpp"
 #include "../../data/teamdata.hpp"
 #include "../../gamedefines.hpp"
+#include "../../hid/hidgamepad.hpp"
 #include "../../main.hpp"
 #include "../pagefactory.hpp"
 #include "base/properties.hpp"
@@ -335,10 +336,26 @@ CareerNewGamePage::CareerNewGamePage(Gui2WindowManager* windowManager, const Gui
   mgrCaption->Show();
 
   managerNameInput =
-      new Gui2EditLine(windowManager, "editline_career_mgrname", 32, 16, 40, 4, nameDefault);
+      new Gui2EditLine(windowManager, "editline_career_mgrname", 32, 15, 40, 4, nameDefault);
   managerNameInput->SetMaxLength(32);
   formFrame->AddView(managerNameInput);
   managerNameInput->Show();
+
+  Gui2Caption* budgetCaption =
+      new Gui2Caption(windowManager, "caption_newgame_budget", 3, 25, 29, 3, "Orçamento Inicial");
+  formFrame->AddView(budgetCaption);
+  budgetCaption->Show();
+
+  budgetSelectPulldown = new Gui2Pulldown(windowManager, "pulldown_career_budget", 32, 25, 40, 4);
+  budgetSelectPulldown->AddEntry("Padrão (1x)", "1");
+  budgetSelectPulldown->AddEntry("Rico (3x)", "3");
+  budgetSelectPulldown->AddEntry("Bilionário (10x)", "10");
+  budgetSelectPulldown->SetSelected(0);
+  budgetSelectPulldown->sig_OnChange.connect([this](Gui2Pulldown* pd) {
+    m_budgetMultiplier = std::max(1, atoi(pd->GetSelected().c_str()));
+  });
+  formFrame->AddView(budgetSelectPulldown);
+  budgetSelectPulldown->Show();
 
   Gui2Button* btnStart =
       new Gui2Button(windowManager, "btn_start_career", 19, 57, 46, 5, TR("career_new_start"));
@@ -501,6 +518,11 @@ void CareerNewGamePage::StartCareer() {
       save->mode = CareerMode::OWNER_GM;
       save->transferBudget = 60000000;
       save->wageBudget = totalWage * 150 / 100;
+    }
+
+    if (m_budgetMultiplier > 1) {
+      save->transferBudget *= m_budgetMultiplier;
+      save->wageBudget *= std::max(1, m_budgetMultiplier / 2);
     }
 
     if (m_mode == "player") {
@@ -911,8 +933,13 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
   bgPanel->AddView(budget);
   budget->Show();
 
+  const bool windowOpen = !save || save->season.transferWindowOpen;
+  std::string windowStr = windowOpen
+                              ? "Janela de Transferências: ABERTA (Semanas 1-4 / 18-22)"
+                              : "Janela de Transferências: FECHADA (Aguarde abertura da janela)";
   Gui2Caption* marketHint =
-      new Gui2Caption(windowManager, "caption_tm_hint", 6, 9, 82, 2, TR("career_tm_hint"));
+      new Gui2Caption(windowManager, "caption_tm_hint", 6, 9, 82, 2, windowStr);
+  marketHint->SetColor(windowOpen ? Vector3(90, 220, 125) : Vector3(235, 85, 85));
   bgPanel->AddView(marketHint);
   marketHint->Show();
 
@@ -945,9 +972,9 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
     }
     table->AddRow(row);
   }
-  table->SetSelectable(true);
-  table->sig_OnActivate.connect([this, targets](int index) {
-    if (index < 0 || index >= static_cast<int>(targets.size()))
+  table->SetSelectable(windowOpen);
+  table->sig_OnActivate.connect([this, targets, windowOpen](int index) {
+    if (!windowOpen || index < 0 || index >= static_cast<int>(targets.size()))
       return;
     const auto& t = targets[index];
     Properties props;
@@ -1127,76 +1154,116 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
   }
 
   Gui2Caption* title = new Gui2Caption(windowManager, "caption_detail_title", 4, 2, 84, 3,
-                                       TRF("career_detail_title", {m_playerName}));
+                                       "MINUTA DE CONTRATO OFICIAL: " + m_playerName);
   title->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
   bgPanel->AddView(title);
   title->Show();
 
   if (found) {
-    // What the scouts know. (The page used to add an invented "agent
-    // patience" and "interest" readout here.)
+    m_offerAmount = target.askingPrice;
+    m_offerWage = std::max(1000LL, target.wage);
+    m_offerYears = 3;
+    m_releaseClause = m_offerAmount * 2;
+    m_goalBonus = std::max(500LL, m_offerWage / 5);
+
     Gui2Caption* info1 =
-        new Gui2Caption(windowManager, "cap_bid_info1", 4, 8, 84, 2.4f,
+        new Gui2Caption(windowManager, "cap_bid_info1", 4, 7, 84, 2.4f,
                         TRF("career_detail_info1",
                             {target.preferredPosition, std::to_string(target.overallRating),
                              std::to_string(target.potentialRating), std::to_string(target.age)}));
     bgPanel->AddView(info1);
     info1->Show();
+
     Gui2Caption* info2 =
-        new Gui2Caption(windowManager, "cap_bid_info2", 4, 12, 84, 2.4f,
+        new Gui2Caption(windowManager, "cap_bid_info2", 4, 10.5f, 84, 2.4f,
                         TRF("career_detail_info2",
                             {FormatCareerMoney(target.value), FormatCareerMoney(target.askingPrice),
                              FormatCareerMoney(target.wage)}));
     bgPanel->AddView(info2);
     info2->Show();
 
-    // The selling club accepts the asking price; anything less is rejected
-    // when bids are processed unless it is raised from My Bids, where each
-    // round also softens their price (CareerTransfers::ProcessPendingBids).
-    Gui2Grid* grid = new Gui2Grid(windowManager, "grid_detail", 6, 20, 80, 30);
+    Gui2Frame* draftFrame =
+        new Gui2Frame(windowManager, "frame_contract_draft", 4, 15, 84, 22, true);
+    bgPanel->AddView(draftFrame);
+    draftFrame->Show();
 
-    long long askPrice = target.askingPrice;
-    Gui2Button* bidFull = new Gui2Button(windowManager, "btn_bid_full", 0, 0, 76, 3.2f,
-                                         TRF("career_bid_full", {FormatCareerMoney(askPrice)}));
-    bidFull->sig_OnClick.connect([this, askPrice](...) { PlaceBidForPlayer(askPrice); });
-    preferredBidButton = bidFull;
-    grid->AddView(bidFull, 0, 0);
+    m_draftCaption = new Gui2Caption(windowManager, "cap_contract_draft", 2, 2, 80, 18, "");
+    m_draftCaption->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+    draftFrame->AddView(m_draftCaption);
+    m_draftCaption->Show();
+    UpdateDraftLabels();
 
-    long long bid80 = target.askingPrice * 80 / 100;
-    Gui2Button* bid80Button = new Gui2Button(
-        windowManager, "btn_bid_80", 0, 0, 76, 3.2f,
-        TRF("career_bid_80", {FormatCareerMoney(bid80), TR("career_bid_needs_raise")}));
-    bid80Button->sig_OnClick.connect([this, bid80](...) { PlaceBidForPlayer(bid80); });
-    grid->AddView(bid80Button, 1, 0);
+    Gui2Grid* grid = new Gui2Grid(windowManager, "grid_detail", 6, 40, 80, 38);
 
-    long long bid60 = target.askingPrice * 60 / 100;
-    Gui2Button* bid60Button = new Gui2Button(
-        windowManager, "btn_bid_60", 0, 0, 76, 3.2f,
-        TRF("career_bid_60", {FormatCareerMoney(bid60), TR("career_bid_needs_raise")}));
-    bid60Button->sig_OnClick.connect([this, bid60](...) { PlaceBidForPlayer(bid60); });
-    grid->AddView(bid60Button, 2, 0);
+    auto* btnValMinus =
+        new Gui2Button(windowManager, "btn_val_minus", 0, 0, 38, 3.2f, "Valor -10%");
+    btnValMinus->sig_OnClick.connect([this](...) {
+      m_offerAmount = std::max(100000LL, m_offerAmount * 90 / 100);
+      m_releaseClause = m_offerAmount * 2;
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnValMinus, 0, 0);
+
+    auto* btnValPlus = new Gui2Button(windowManager, "btn_val_plus", 0, 0, 38, 3.2f, "Valor +10%");
+    btnValPlus->sig_OnClick.connect([this](...) {
+      m_offerAmount = m_offerAmount * 110 / 100;
+      m_releaseClause = m_offerAmount * 2;
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnValPlus, 0, 1);
+
+    auto* btnWageMinus =
+        new Gui2Button(windowManager, "btn_wage_minus", 0, 0, 38, 3.2f, "Salário -10%");
+    btnWageMinus->sig_OnClick.connect([this](...) {
+      m_offerWage = std::max(500LL, m_offerWage * 90 / 100);
+      m_goalBonus = std::max(500LL, m_offerWage / 5);
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnWageMinus, 1, 0);
+
+    auto* btnWagePlus =
+        new Gui2Button(windowManager, "btn_wage_plus", 0, 0, 38, 3.2f, "Salário +10%");
+    btnWagePlus->sig_OnClick.connect([this](...) {
+      m_offerWage = m_offerWage * 110 / 100;
+      m_goalBonus = std::max(500LL, m_offerWage / 5);
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnWagePlus, 1, 1);
+
+    auto* btnYearsMinus =
+        new Gui2Button(windowManager, "btn_yrs_minus", 0, 0, 38, 3.2f, "Duração -1 Ano");
+    btnYearsMinus->sig_OnClick.connect([this](...) {
+      m_offerYears = std::max(1, m_offerYears - 1);
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnYearsMinus, 2, 0);
+
+    auto* btnYearsPlus =
+        new Gui2Button(windowManager, "btn_yrs_plus", 0, 0, 38, 3.2f, "Duração +1 Ano");
+    btnYearsPlus->sig_OnClick.connect([this](...) {
+      m_offerYears = std::min(5, m_offerYears + 1);
+      UpdateDraftLabels();
+    });
+    grid->AddView(btnYearsPlus, 2, 1);
+
+    Gui2Button* bidSubmit =
+        new Gui2Button(windowManager, "btn_bid_submit", 0, 0, 38, 3.6f, "Enviar Proposta Oficial");
+    bidSubmit->sig_OnClick.connect([this](...) { PlaceBidForPlayer(m_offerAmount); });
+    preferredBidButton = bidSubmit;
+    grid->AddView(bidSubmit, 3, 0);
+
+    Gui2Button* bidMatchAsk =
+        new Gui2Button(windowManager, "btn_bid_ask", 0, 0, 38, 3.6f,
+                       "Pagar Pedida (" + FormatCareerMoney(target.askingPrice) + ")");
+    bidMatchAsk->sig_OnClick.connect([this, target](...) {
+      m_offerAmount = target.askingPrice;
+      PlaceBidForPlayer(m_offerAmount);
+    });
+    grid->AddView(bidMatchAsk, 3, 1);
 
     grid->UpdateLayout(0.5f, 0.5f, 0.25f, 0.25f);
     bgPanel->AddView(grid);
     grid->Show();
-
-    CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
-    if (save) {
-      const long long agentFee = CareerTransfers::AgentFeeFor(askPrice);
-      const long long totalWithFee = askPrice + agentFee;
-      const bool overBudget = totalWithFee > save->transferBudget;
-      std::string budgetStr =
-          TRF("career_detail_fee", {FormatCareerMoney(agentFee), FormatCareerMoney(totalWithFee)}) +
-          " | " + TRF("career_tm_budget", {FormatCareerMoney(save->transferBudget)});
-      if (overBudget)
-        budgetStr += " | " + TR("career_warn_exceeds_budget");
-      Gui2Caption* fee =
-          new Gui2Caption(windowManager, "caption_detail_fee", 4, 32, 84, 2.4f, budgetStr);
-      fee->SetColor(windowManager->GetStyle()->GetColor(overBudget ? e_DecorationType_Toggled
-                                                                   : e_DecorationType_Bright2));
-      bgPanel->AddView(fee);
-      fee->Show();
-    }
   }
 
   Gui2Button* btnBack =
@@ -1214,9 +1281,27 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
 CareerTransferBidDetailPage::~CareerTransferBidDetailPage() {}
 
+void CareerTransferBidDetailPage::UpdateDraftLabels() {
+  if (!m_draftCaption)
+    return;
+  CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
+  const long long agentFee = CareerTransfers::AgentFeeFor(m_offerAmount);
+  const long long totalWithFee = m_offerAmount + agentFee;
+  std::string text = "Transferência: " + FormatCareerMoney(m_offerAmount) +
+                     " | Salário: " + FormatCareerMoney(m_offerWage) + "/sem\n" +
+                     "Duração: " + std::to_string(m_offerYears) +
+                     " ano(s) | Multa Rescisória: " + FormatCareerMoney(m_releaseClause) + "\n" +
+                     "Bônus por Metas: " + FormatCareerMoney(m_goalBonus) +
+                     " | Taxa Agente: " + FormatCareerMoney(agentFee) + "\n" +
+                     "Total Imediato: " + FormatCareerMoney(totalWithFee) +
+                     (save ? " | Orçamento: " + FormatCareerMoney(save->transferBudget) : "");
+  m_draftCaption->SetCaption(text);
+}
+
 void CareerTransferBidDetailPage::PlaceBidForPlayer(long long amount) {
-  TransferBid bid = CareerDatabase::GetInstance().PlaceBid(m_playerName, amount,
-                                                           static_cast<int>(m_playerWage), 3);
+  TransferBid bid = CareerDatabase::GetInstance().PlaceBid(
+      m_playerName, amount, static_cast<int>(m_offerWage > 0 ? m_offerWage : m_playerWage),
+      std::clamp(m_offerYears, 1, 5));
   if (bid.status == BidStatus::REJECTED) {
     // PlaceBid only refuses a bid the budget cannot cover.
     Gui2Caption* warn = new Gui2Caption(windowManager, "caption_bid_warn", 10, 78, 80, 3,
@@ -1961,7 +2046,16 @@ CareerSquadRosterPage::CareerSquadRosterPage(Gui2WindowManager* windowManager,
         fitBar += (b < filledBars) ? "|" : ".";
       fitBar += "] " + std::to_string(player.fitness) + "%";
 
-      row.cells = {player.name,
+      std::string displayName = player.name;
+      if (player.suspendedSeasons > 0 || player.suspendedMatches > 0) {
+        displayName += " [SUSP]";
+      } else if (player.isOnLoan) {
+        displayName += " [EMP]";
+      } else if (player.yellowCardsAccumulated > 0) {
+        displayName += " [" + std::to_string(player.yellowCardsAccumulated) + " AM]";
+      }
+
+      row.cells = {displayName,
                    player.position,
                    std::to_string(player.age),
                    std::to_string(player.ovr),
@@ -1972,7 +2066,11 @@ CareerSquadRosterPage::CareerSquadRosterPage(Gui2WindowManager* windowManager,
                    CareerCommon::FormatYears(player.contract.yearsRemaining)};
       row.highlight = own && own->databaseID == player.databaseID;
       row.hasZone = true;
-      if (player.fitness < 50) {
+      if (player.suspendedSeasons > 0 || player.suspendedMatches > 0) {
+        row.zoneColor = Vector3(235, 60, 60);  // suspended
+      } else if (player.isOnLoan) {
+        row.zoneColor = Vector3(160, 160, 220);  // on loan
+      } else if (player.fitness < 50) {
         row.zoneColor = Vector3(225, 70, 70);  // exhausted
       } else if (player.fitness < 75) {
         row.zoneColor = Vector3(240, 200, 70);  // caution
@@ -2072,6 +2170,25 @@ void CareerSquadRosterPage::InspectPlayer(const PlayerCareerState& player) {
       ExtendContract(pName);
     });
     actionGrid->AddView(btnExtend, actRow++, 0);
+
+    if (!player.isOnLoan) {
+      Gui2Button* btnLoan =
+          new Gui2Button(windowManager, "btn_loan_player", 0, 0, 58, 2.5f, "Emprestar 1 Temporada");
+      btnLoan->sig_OnClick.connect([this, pName, dialog, save](...) {
+        for (auto& rp : save->roster) {
+          if (rp.name == pName) {
+            rp.isOnLoan = true;
+            rp.loanReturnSeason = save->season.currentSeason + 1;
+            break;
+          }
+        }
+        CareerDatabase::GetInstance().SaveCareerData();
+        dialog->Exit();
+        delete dialog;
+        CreatePage(e_PageID_CareerSquadRoster);
+      });
+      actionGrid->AddView(btnLoan, actRow++, 0);
+    }
 
     std::string listLabel =
         TR(player.contract.transferListed ? "career_profile_unlist" : "career_profile_list");
@@ -2346,15 +2463,53 @@ void CareerSeasonPage::GoToHub() {
 CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
                                        const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData) {
+  if (pageData.properties) {
+    m_selectedMonth = pageData.properties->GetInt("month", -1);
+    m_compFilter = pageData.properties->GetInt("filter", 0);
+  }
+
   Gui2Frame* bgPanel = new Gui2Frame(windowManager, "bg_career_calendar", 4, 2, 92, 96, true);
   this->AddView(bgPanel);
   bgPanel->Show();
 
-  Gui2Caption* title = new Gui2Caption(windowManager, "caption_calendar_title", 6, 4, 80, 3,
-                                       "CALENDÁRIO DA TEMPORADA");
+  const char* months[] = {"Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+                          "Jul", "Ago", "Set", "Out", "Nov", "Dez"};
+  const char* filterNames[] = {"Todas", "Liga", "Copa Nac.", "Continental", "Mundial"};
+  std::string monthLabel =
+      (m_selectedMonth >= 0 && m_selectedMonth < 12) ? months[m_selectedMonth] : "Todos os Meses";
+
+  Gui2Caption* title = new Gui2Caption(
+      windowManager, "caption_calendar_title", 6, 3.0f, 84, 3,
+      "CALENDÁRIO DA TEMPORADA — " + monthLabel + " | Filtro: " + filterNames[m_compFilter % 5]);
   title->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
   bgPanel->AddView(title);
   title->Show();
+
+  Gui2Button* btnPrevM =
+      new Gui2Button(windowManager, "btn_cal_prev_m", 6, 6.8f, 16, 2.8f, "< Mês (L1)");
+  btnPrevM->sig_OnClick.connect([this](...) {
+    int nm = (m_selectedMonth <= -1) ? 11 : m_selectedMonth - 1;
+    ReloadCalendar(nm, m_compFilter);
+  });
+  bgPanel->AddView(btnPrevM);
+  btnPrevM->Show();
+
+  Gui2Button* btnNextM =
+      new Gui2Button(windowManager, "btn_cal_next_m", 23, 6.8f, 16, 2.8f, "Mês > (R1)");
+  btnNextM->sig_OnClick.connect([this](...) {
+    int nm = (m_selectedMonth >= 11) ? -1 : m_selectedMonth + 1;
+    ReloadCalendar(nm, m_compFilter);
+  });
+  bgPanel->AddView(btnNextM);
+  btnNextM->Show();
+
+  Gui2Button* btnFilter =
+      new Gui2Button(windowManager, "btn_cal_filter", 41, 6.8f, 26, 2.8f,
+                     std::string("Competição: ") + filterNames[m_compFilter % 5]);
+  btnFilter->sig_OnClick.connect(
+      [this](...) { ReloadCalendar(m_selectedMonth, (m_compFilter + 1) % 5); });
+  bgPanel->AddView(btnFilter);
+  btnFilter->Show();
 
   CareerSave* activeSave = CareerDatabase::GetInstance().GetActiveSave();
   if (activeSave) {
@@ -2364,25 +2519,24 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
     if (!activeSave->roster.empty())
       avgFitness /= static_cast<int>(activeSave->roster.size());
 
-    Gui2Caption* summary =
-        new Gui2Caption(windowManager, "caption_calendar_summary", 6, 8, 84, 2.5f,
-                        "Temporada " + std::to_string(activeSave->season.currentSeason) +
-                            "  |  Rodada " + std::to_string(activeSave->season.currentWeek) + "/" +
-                            std::to_string(activeSave->season.maxWeeks) +
-                            "  |  Energia Média do Elenco: " + std::to_string(avgFitness) + "%");
+    Gui2Caption* summary = new Gui2Caption(
+        windowManager, "caption_calendar_summary", 6, 10.2f, 84, 2.4f,
+        "Temp. " + std::to_string(activeSave->season.currentSeason) + "  |  Rodada " +
+            std::to_string(activeSave->season.currentWeek) + "/" +
+            std::to_string(activeSave->season.maxWeeks) +
+            "  |  Energia: " + std::to_string(avgFitness) +
+            "%  |  Janela: " + (activeSave->season.transferWindowOpen ? "ABERTA" : "FECHADA"));
     bgPanel->AddView(summary);
     summary->Show();
 
     using Align = Gui2Table::Align;
-    auto* table = new Gui2Table(windowManager, "calendar_table", 6, 12.0f,
-                                {{"Rodada / Mês", 18, Align::Left},
-                                 {"Local", 10, Align::Center},
-                                 {"Adversário", 36, Align::Left},
+    auto* table = new Gui2Table(windowManager, "calendar_table", 6, 13.5f,
+                                {{"Rodada / Data", 18, Align::Left},
+                                 {"Competição", 18, Align::Left},
+                                 {"Adversário / Evento", 28, Align::Left},
                                  {"Placar / Status", 20, Align::Center}},
-                                4.0f, 15);
+                                3.8f, 15);
 
-    const char* months[] = {"Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
-                            "Jul", "Ago", "Set", "Out", "Nov", "Dez"};
     const auto standings = CareerSim::GenerateLeagueStandings(*activeSave);
     std::vector<std::string> opponents;
     auto teamNameByID = [&](int tid) -> std::string {
@@ -2410,7 +2564,33 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
     const int maxWeeks = std::max(1, activeSave->season.maxWeeks);
     for (int week = 1; week <= maxWeeks; week++) {
       const int monthIdx = std::min(11, ((week - 1) * 12) / maxWeeks);
-      const std::string roundLabel = "Rod. " + std::to_string(week) + " (" + months[monthIdx] + ")";
+      if (m_selectedMonth >= 0 && monthIdx != m_selectedMonth)
+        continue;
+
+      const bool isNatCup = (week == 6 || week == 12 || week == 18 || week == 24 || week == 30);
+      const bool isIntlCup = (week == 4 || week == 8 || week == 16 || week == 20 || week == 27 ||
+                              week == 33 || week == 36);
+      const bool isCWC = (week == maxWeeks);
+
+      int compType = 1;  // Liga
+      std::string compLabel = "Liga Nacional";
+      if (isCWC && !activeSave->season.intlCupEliminated) {
+        compType = 4;
+        compLabel = "Mundial (Final)";
+      } else if (isIntlCup) {
+        compType = 3;
+        compLabel = activeSave->season.intlCupEliminated ? "Livre (Elim. Cont.)" : "Continental";
+      } else if (isNatCup) {
+        compType = 2;
+        compLabel =
+            activeSave->season.nationalCupEliminated ? "Livre (Elim. Copa)" : "Copa Nacional";
+      }
+      if (m_compFilter != 0 && m_compFilter != compType)
+        continue;
+
+      const bool winOpen = (week <= 4 || (week >= 19 && week <= 22));
+      const std::string roundLabel =
+          "Sem " + std::to_string(week) + " (" + months[monthIdx] + ")" + (winOpen ? " [J]" : "");
 
       const FixtureResult* played =
           (week - 1 < static_cast<int>(userPlayed.size())) ? userPlayed[week - 1] : nullptr;
@@ -2418,10 +2598,11 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
       Gui2Table::Row row;
       if (played) {
         const bool isHome = (played->homeTeamID == activeSave->club.clubID);
-        const std::string loc = isHome ? "Casa" : "Fora";
+        const std::string loc = isHome ? "(C) " : "(F) ";
         const int gf = isHome ? played->homeGoals : played->awayGoals;
         const int ga = isHome ? played->awayGoals : played->homeGoals;
-        const std::string oppName = teamNameByID(isHome ? played->awayTeamID : played->homeTeamID);
+        const std::string oppName =
+            loc + teamNameByID(isHome ? played->awayTeamID : played->homeTeamID);
         std::string resTag = " (E)";
         Vector3 resColor(240, 200, 70);
         if (gf > ga) {
@@ -2431,16 +2612,16 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
           resTag = " (D)";
           resColor = Vector3(225, 70, 70);
         }
-        row.cells = {roundLabel, loc, oppName,
+        row.cells = {roundLabel, compLabel, oppName,
                      std::to_string(gf) + " - " + std::to_string(ga) + resTag};
         row.hasZone = true;
         row.zoneColor = resColor;
       } else {
         const bool isHome = (week % 2 == 1);
-        const std::string& opp = opponents[(week - 1) % opponents.size()];
+        const std::string opp =
+            (isHome ? "(C) " : "(F) ") + opponents[(week - 1) % opponents.size()];
         const bool isNext = (week == activeSave->season.currentWeek);
-        row.cells = {roundLabel, isHome ? "Casa" : "Fora", opp,
-                     isNext ? "PRÓXIMO JOGO" : "Agendado"};
+        row.cells = {roundLabel, compLabel, opp, isNext ? "PRÓXIMO JOGO" : "Agendado"};
         row.highlight = isNext;
       }
       table->AddRow(row);
@@ -2465,7 +2646,7 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
       if (save) {
         CareerSim::RecoverFitnessForRestDays(*save, 1);
         CareerDatabase::GetInstance().SaveCareerData();
-        CreatePage(e_PageID_CareerCalendar);
+        ReloadCalendar(m_selectedMonth, m_compFilter);
       }
     });
     bgPanel->AddView(btnRest);
@@ -2484,6 +2665,34 @@ CareerCalendarPage::CareerCalendarPage(Gui2WindowManager* windowManager,
 }
 
 CareerCalendarPage::~CareerCalendarPage() {}
+
+void CareerCalendarPage::ReloadCalendar(int month, int filter) {
+  Properties props;
+  props.Set("month", std::to_string(month));
+  props.Set("filter", std::to_string(filter));
+  CreatePage(e_PageID_CareerCalendar, props);
+}
+
+void CareerCalendarPage::ProcessJoystickEvent(JoystickEvent* event) {
+  const std::vector<IHIDevice*>& controllers = GetControllers();
+  for (unsigned int c = 0; c < controllers.size(); c++) {
+    if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
+      HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
+      int joyID = gamepad->GetGamepadID();
+      if (event->GetButton(joyID, 9)) {  // L1 / LB
+        int nm = (m_selectedMonth <= -1) ? 11 : m_selectedMonth - 1;
+        ReloadCalendar(nm, m_compFilter);
+        return;
+      }
+      if (event->GetButton(joyID, 10)) {  // R1 / RB
+        int nm = (m_selectedMonth >= 11) ? -1 : m_selectedMonth + 1;
+        ReloadCalendar(nm, m_compFilter);
+        return;
+      }
+    }
+  }
+  Gui2Page::ProcessJoystickEvent(event);
+}
 
 // ---------------------------------------------------------------------------
 // CareerMatchdayPage - Match Simulation
@@ -2703,18 +2912,26 @@ void CareerMatchdayPage::PopulateGrid() {
   frame->AddView(m_card);
   m_card->Show();
 
-  // The two ways to play the fixture, side by side; Back below.
-  fixtureGrid = new Gui2Grid(windowManager, "grid_matchday", 6, 50, 80, 8);
+  // The ways to play/simulate the fixture, side by side; Back below.
+  fixtureGrid = new Gui2Grid(windowManager, "grid_matchday", 4, 50, 84, 8);
   Gui2Button* btnPlayTop =
-      new Gui2Button(windowManager, "btn_md_playtop", 0, 0, 38, 4.5f, TR("career_md_play"));
+      new Gui2Button(windowManager, "btn_md_playtop", 0, 0, 26, 4.5f, TR("career_md_play"));
   btnPlayTop->sig_OnClick.connect([this](...) { PlayMatch(); });
   btnPlayTop->SetActive(!IsDelegatingClubMode() && !res.played);
   fixtureGrid->AddView(btnPlayTop, 0, 0);
   Gui2Button* btnSimAllTop =
-      new Gui2Button(windowManager, "btn_md_simalltop", 0, 0, 38, 4.5f, TR("career_md_simulate"));
+      new Gui2Button(windowManager, "btn_md_simalltop", 0, 0, 26, 4.5f, TR("career_md_simulate"));
   btnSimAllTop->sig_OnClick.connect([this](...) { SimulateAll(); });
   btnSimAllTop->SetActive(!res.played);
   fixtureGrid->AddView(btnSimAllTop, 0, 1);
+  Gui2Button* btnQuickSim =
+      new Gui2Button(windowManager, "btn_md_quicksim", 0, 0, 26, 4.5f, "Simular Rápido");
+  btnQuickSim->sig_OnClick.connect([this](...) {
+    SimulateAll();
+    GoBack();
+  });
+  btnQuickSim->SetActive(!res.played);
+  fixtureGrid->AddView(btnQuickSim, 0, 2);
   fixtureGrid->UpdateLayout(0.5f, 0.5f, 0.25f, 0.25f);
   frame->AddView(fixtureGrid);
   fixtureGrid->Show();

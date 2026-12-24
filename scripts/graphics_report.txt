@@ -1,0 +1,22 @@
+FC 27 Graphics Import Report
+============================
+Club crests matched (official PNG): 111
+Club crests fallback generated: 9
+UV kit textures generated (Home + Away): 240
+Competition logos:
+  - brasileirao_serie_a: OK
+  - premier_league: OK
+  - laliga: OK
+  - serie_a: OK
+  - bundesliga: OK
+  - ligue_1: OK
+  - champions_league: MISSING
+  - libertadores: MISSING
+  - club_world_cup: MISSING
+  - copa_do_brasil: OK
+  - fa_cup: OK
+  - efl_cup: OK
+  - copa_del_rey: OK
+  - coppa_italia: OK
+  - dfb_pokal: OK
+  - coupe_de_france: MISSING

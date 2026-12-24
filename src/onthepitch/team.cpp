@@ -493,6 +493,45 @@ void Team::Process() {
           }
           if (targetPlayerID != -1)
             humanGamers.at(i)->SetSelectedPlayerID(targetPlayerID);
+        } else if (humanGamers.at(i)->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Gamepad &&
+                   !selectedPlayer->HasUniquePossession()) {
+          // Right-stick directional switch (with 220ms cooldown)
+          static unsigned long lastStickSwitch_ms = 0;
+          const unsigned long now_ms = EnvironmentManager::GetInstance().GetTime_ms();
+          if (now_ms >= lastStickSwitch_ms + 220) {
+            const int joyID =
+                static_cast<HIDGamepad*>(humanGamers.at(i)->GetHIDevice())->GetGamepadID();
+            const float rx = UserEventManager::GetInstance().GetJoystickAxis(joyID, 2, false);
+            const float ry = UserEventManager::GetInstance().GetJoystickAxis(joyID, 3, false);
+            const Vector3 stickDir(rx, -ry, 0);
+            if (stickDir.GetLength() > 0.60f) {
+              const Vector3 desiredDir = stickDir.GetNormalized();
+              Player* goalie = GetGoalie();
+              Player* bestCand = nullptr;
+              float bestScore = -1e9f;
+              for (auto& candPtr : players) {
+                Player* cand = candPtr.get();
+                if (!cand->IsActive() || cand == goalie || IsHumanControlled(cand->GetID()))
+                  continue;
+                Vector3 toCand = (cand->GetPosition() - selectedPlayer->GetPosition()).Get2D();
+                const float dist = toCand.GetLength();
+                if (dist < 0.5f || dist > 35.0f)
+                  continue;
+                const float align = toCand.GetNormalized().GetDotProduct(desiredDir);
+                if (align > 0.45f) {
+                  const float score = align * 20.0f - dist;
+                  if (score > bestScore) {
+                    bestScore = score;
+                    bestCand = cand;
+                  }
+                }
+              }
+              if (bestCand) {
+                humanGamers.at(i)->SetSelectedPlayerID(bestCand->GetID());
+                lastStickSwitch_ms = now_ms;
+              }
+            }
+          }
         }
       }
 

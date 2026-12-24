@@ -150,6 +150,56 @@ void GamePage::Process() {
     printf("[menu-smoke] Quick Match verification succeeded, quitting test run\n");
     EnvironmentManager::GetInstance().SignalQuit();
   }
+
+  if (match && !MenuSmokeQuickMatchEnabled() && !MenuSmokeFullMatchEnabled()) {
+    if (!mentalityCaption) {
+      mentalityCaption = new Gui2Caption(windowManager, "game_mentality_caption", 2.0f, 94.0f,
+                                         28.0f, 2.5f, "Tática: Equilibrado");
+      mentalityCaption->SetColor(Vector3(240, 240, 240));
+      this->AddView(mentalityCaption);
+      mentalityCaption->Show();
+    }
+
+    if (!match->GetPause()) {
+      bool dpadLeft = false;
+      bool dpadRight = false;
+      for (IHIDevice* dev : GetControllers()) {
+        if (dev->GetDeviceType() == e_HIDeviceType_Gamepad) {
+          const int joyID = static_cast<HIDGamepad*>(dev)->GetGamepadID();
+          if (UserEventManager::GetInstance().GetJoyButtonState(joyID, 19))
+            dpadLeft = true;
+          if (UserEventManager::GetInstance().GetJoyButtonState(joyID, 17))
+            dpadRight = true;
+        }
+      }
+      int delta = 0;
+      if (dpadLeft && !prevDpadLeft)
+        delta = -1;
+      else if (dpadRight && !prevDpadRight)
+        delta = 1;
+      prevDpadLeft = dpadLeft;
+      prevDpadRight = dpadRight;
+
+      if (delta != 0) {
+        mentalityIndex = std::clamp(mentalityIndex + delta, 0, 4);
+        static const char* kMentalityNames[] = {"Retranca", "Defensivo", "Equilibrado", "Ofensivo",
+                                                "Pressão Total"};
+        static const float kDepth[] = {0.25f, 0.40f, 0.55f, 0.75f, 0.92f};
+        static const float kPress[] = {0.20f, 0.35f, 0.50f, 0.75f, 0.95f};
+        if (mentalityCaption)
+          mentalityCaption->SetCaption(std::string("Tática: ") + kMentalityNames[mentalityIndex]);
+        for (int t = 0; t < 2; t++) {
+          if (match->GetTeam(t) && match->GetTeam(t)->GetHumanGamerCount() > 0) {
+            TeamTactics& tac = match->GetTeam(t)->GetTeamData()->GetTacticsWritable();
+            tac.userProperties.Set("position_offense_depth_factor", kDepth[mentalityIndex]);
+            tac.userProperties.Set("position_defense_depth_factor", kDepth[mentalityIndex]);
+            tac.userProperties.Set("dribble_offensiveness", kDepth[mentalityIndex]);
+            tac.userProperties.Set("team_pressure", kPress[mentalityIndex]);
+          }
+        }
+      }
+    }
+  }
 }
 
 void GamePage::GoShortReplayPage() {

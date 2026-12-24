@@ -56,7 +56,8 @@ void CareerDatabase::ClearPendingFixture() {
 
 bool CareerDatabase::ConsumePlayedFixture(int matchGoals0, int matchGoals1,
                                           const std::vector<int>& scorerIDs0,
-                                          const std::vector<int>& scorerIDs1) {
+                                          const std::vector<int>& scorerIDs1,
+                                          const std::vector<std::pair<int, int>>& userCards) {
   if (!m_pendingFixture.hasFixture || !m_activeSave)
     return false;
   const auto fixture = m_pendingFixture;
@@ -76,7 +77,7 @@ bool CareerDatabase::ConsumePlayedFixture(int matchGoals0, int matchGoals1,
   if (!CompleteFixture(fixture.season, fixture.week, fixture.isHome, fixture.userTeamDBID,
                        fixture.opponentTeamDBID, fixture.opponentName,
                        fixture.isHome ? matchGoals0 : matchGoals1,
-                       fixture.isHome ? matchGoals1 : matchGoals0, scorers))
+                       fixture.isHome ? matchGoals1 : matchGoals0, scorers, {}, userCards))
     return false;
   ClearPendingFixture();
   return true;
@@ -116,7 +117,8 @@ bool CareerDatabase::CompleteFixture(int season, int week, bool isHome, int user
                                      int opponentTeamID, const std::string& opponentName,
                                      int userGoals, int opponentGoals,
                                      const std::vector<std::string>& scorers,
-                                     const std::vector<std::string>& assisters) {
+                                     const std::vector<std::string>& assisters,
+                                     const std::vector<std::pair<int, int>>& userCards) {
   if (!m_activeSave || userGoals < 0 || opponentGoals < 0 ||
       season != m_activeSave->season.currentSeason || week != m_activeSave->season.currentWeek ||
       week < 1 || week > m_activeSave->season.maxWeeks || userTeamID == opponentTeamID ||
@@ -154,6 +156,9 @@ bool CareerDatabase::CompleteFixture(int season, int week, bool isHome, int user
     }
     CareerSim::ApplyMatchResult(save, *this, userGoals, opponentGoals, opponentName, scorers,
                                 assisters);
+    if (!userCards.empty()) {
+      CareerSim::ApplyMatchCards(save, userCards);
+    }
     std::string scorerList;
     for (const auto& scorer : scorers)
       scorerList += (scorerList.empty() ? "" : ", ") + scorer;

@@ -89,6 +89,11 @@ struct PlayerCareerState {
   int matchesPlayed = 0;
   int developmentPoints = 0;
   int databaseID = 0;
+  int yellowCardsAccumulated = 0;
+  int suspendedMatches = 0;
+  int suspendedSeasons = 0;
+  bool isOnLoan = false;
+  int loanReturnSeason = 0;
 };
 
 struct SquadState {
@@ -185,6 +190,12 @@ struct SeasonState {
   std::vector<FixtureResult> fixtures;
   std::vector<std::vector<int>> standingsByDivision;
   std::vector<std::string> seasonSummaries;
+  bool nationalCupEliminated = false;
+  std::string nationalCupStatus = "Ativo";
+  bool intlCupEliminated = false;
+  std::string intlCupStatus = "Fase de Grupos";
+  int clubWorldCupPlayed = 0;
+  long long totalSeasonPrizes = 0;
 };
 
 struct ClubIdentity {

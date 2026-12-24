@@ -17,17 +17,27 @@ class CareerStandingsPage : public Gui2Page {
 public:
   CareerStandingsPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
   ~CareerStandingsPage() override;
+  void ProcessJoystickEvent(JoystickEvent* event) override;
 
 private:
+  void SwitchTab(int tabIndex);
+  void PopulateActiveTab();
   void PopulateStandingsGrid();
-  void PopulateScorersGrid();
+  void PopulateNationalCupTab();
+  void PopulateIntlCupTab();
+  void PopulateClubWorldCupTab();
+  void PopulateScorersTab();
   void GoBack();
   void GoMatchday();
   void GoSeason();
 
   Gui2Frame* frame;
+  Gui2Frame* contentFrame;
   Gui2Table* standingsTable;
   Gui2Table* scorersTable;
+  Gui2Caption* tabHint;
+  std::vector<Gui2Button*> tabButtons;
+  int m_activeTab = 0;  // 0=Liga, 1=Copa Nac, 2=Continental, 3=Mundial, 4=Artilharia
   bool m_fromMenu;
 };
 

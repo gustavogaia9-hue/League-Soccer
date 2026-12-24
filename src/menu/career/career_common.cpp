@@ -95,7 +95,9 @@ std::string PlayerToRecord(const PlayerCareerState& p) {
      << "|" << p.contract.releaseClause << "|" << p.contract.loanListed << "|"
      << p.contract.transferListed << "|" << static_cast<int>(p.role) << "|" << p.isYouth << "|"
      << p.isPromotedFromAcademy << "|" << Sanitize(p.preferredPosition) << "|"
-     << static_cast<int>(p.transferStatus);
+     << static_cast<int>(p.transferStatus) << "|" << p.yellowCardsAccumulated << "|"
+     << p.suspendedMatches << "|" << p.suspendedSeasons << "|" << (p.isOnLoan ? 1 : 0) << "|"
+     << p.loanReturnSeason;
   return os.str();
 }
 
@@ -160,6 +162,16 @@ PlayerCareerState PlayerFromRecord(const std::string& val) {
   p.preferredPosition = t.size() > 26 && !t[26].empty() ? t[26] : p.position;
   if (t.size() > 27)
     p.transferStatus = static_cast<TransferStatus>(ClampInt(SafeStoi(t[27]), 0, 4));
+  if (t.size() > 28)
+    p.yellowCardsAccumulated = SafeStoi(t[28]);
+  if (t.size() > 29)
+    p.suspendedMatches = SafeStoi(t[29]);
+  if (t.size() > 30)
+    p.suspendedSeasons = SafeStoi(t[30]);
+  if (t.size() > 31)
+    p.isOnLoan = SafeStoi(t[31]) != 0;
+  if (t.size() > 32)
+    p.loanReturnSeason = SafeStoi(t[32]);
   return p;
 }
 

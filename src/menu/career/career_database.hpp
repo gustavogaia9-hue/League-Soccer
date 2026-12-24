@@ -54,7 +54,8 @@ public:
   // database IDs of each team's goal scorers (MatchData team order).
   bool ConsumePlayedFixture(int matchGoals0, int matchGoals1,
                             const std::vector<int>& scorerIDs0 = {},
-                            const std::vector<int>& scorerIDs1 = {});
+                            const std::vector<int>& scorerIDs1 = {},
+                            const std::vector<std::pair<int, int>>& userCards = {});
 
   bool Initialize(const std::string& saveDir);
   bool HasSaveFile() const;
@@ -109,7 +110,8 @@ public:
   bool CompleteFixture(int season, int week, bool isHome, int userTeamID, int opponentTeamID,
                        const std::string& opponentName, int userGoals, int opponentGoals,
                        const std::vector<std::string>& scorers = {},
-                       const std::vector<std::string>& assisters = {});
+                       const std::vector<std::string>& assisters = {},
+                       const std::vector<std::pair<int, int>>& userCards = {});
   void ProcessPlayerGrowth(PlayerCareerState& player);
   void UpdatePlayerValue(PlayerCareerState& player);
   void ReleasePlayer(const std::string& playerName,

@@ -82,6 +82,9 @@ void RecordMatchStats(CareerSave& save, const std::string& playerName, int goals
 // Recovers squad fitness for rest days between fixtures.
 void RecoverFitnessForRestDays(CareerSave& save, int days = 1);
 
+// Applies 3D match yellow/red cards (3 yellows = 1 match ban; 1 red = 1 season ban).
+void ApplyMatchCards(CareerSave& save, const std::vector<std::pair<int, int>>& playerCards);
+
 // Simulates a fixture result (and scorer names) for the current roster.
 SimulatedMatch SimulateMatchResult(CareerSave& save, const std::string& opponentName,
                                    const std::string& opponentTeamDBID, bool isHome = true);

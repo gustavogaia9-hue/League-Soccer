@@ -1,6 +1,7 @@
 #include "gameplan.hpp"
 
 #include "../main.hpp"
+#include "career/career_database.hpp"
 #include "mainmenu.hpp"
 #include "utils/localization.hpp"
 
@@ -15,6 +16,26 @@ std::string FormatFitnessBar(int fitness) {
     bar += (i < filled) ? "|" : ".";
   bar += "] " + int_to_str(fitness) + "%";
   return bar;
+}
+
+const PlayerCareerState* FindCareerPlayer(int databaseID) {
+  if (!CareerDatabase::GetInstance().HasPendingFixture())
+    return nullptr;
+  const CareerSave* save = CareerDatabase::GetInstance().GetActiveSave();
+  if (!save)
+    return nullptr;
+  for (const auto& p : save->roster) {
+    if (p.databaseID == databaseID)
+      return &p;
+  }
+  return nullptr;
+}
+
+bool IsCareerPlayerBlocked(int databaseID) {
+  const PlayerCareerState* cp = FindCareerPlayer(databaseID);
+  if (!cp)
+    return false;
+  return cp->suspendedMatches > 0 || cp->suspendedSeasons > 0 || cp->isOnLoan;
 }
 
 }  // namespace
@@ -51,12 +72,15 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
                                 Localization::GetInstance().Translate("gameplan_lineup"));
   buttonTactics = new Gui2Button(windowManager, "gameplan_button_tactics", 0, 0, 38, 3,
                                  Localization::GetInstance().Translate("gameplan_tactics"));
+  buttonTakers = new Gui2Button(windowManager, "gameplan_button_takers", 0, 0, 38, 3,
+                                "Cobradores (Falta / Escanteio / Pênalti)");
   Gui2Button* buttonFormation =
       new Gui2Button(windowManager, "gameplan_button_formation", 0, 0, 38, 3,
                      Localization::GetInstance().Translate("gameplan_formation"));
 
   buttonLineup->sig_OnClick.connect([this](...) { GoLineupMenu(); });
   buttonTactics->sig_OnClick.connect([this](...) { GoTacticsMenu(); });
+  buttonTakers->sig_OnClick.connect([this](...) { GoTakersMenu(); });
 
   // "Formation" has no handler (dead button); keep it visibly disabled in every
   // build so it never reads as actionable.
@@ -70,7 +94,8 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
   frame->AddView(grid);
   gridNav->AddView(buttonLineup, 0, 0);
   gridNav->AddView(buttonTactics, 1, 0);
-  gridNav->AddView(buttonFormation, 2, 0);
+  gridNav->AddView(buttonTakers, 2, 0);
+  gridNav->AddView(buttonFormation, 3, 0);
   gridNav->UpdateLayout(0.5);
   grid->AddView(map, 0, 0);
   grid->AddView(gridNav, 1, 0);
@@ -151,14 +176,26 @@ void GamePlanPage::GoLineupMenu() {
     const int row = isStarter ? static_cast<int>(i) : static_cast<int>(i - 11);
     std::string role = "[" + playerData.at(i)->GetRoleName() + "]";
     std::string name = playerData.at(i)->GetLastName();
-    if (name.size() > 14)
-      name = name.substr(0, 14);
+    if (name.size() > 12)
+      name = name.substr(0, 12);
     std::string ovr = "OVR " + int_to_str(playerData.at(i)->GetOverallRating());
     std::string fit = FormatFitnessBar(playerData.at(i)->GetFitness());
-    std::string label = role + " " + name + " | " + ovr + " " + fit;
+    std::string tag;
+    const PlayerCareerState* cp = FindCareerPlayer(playerData.at(i)->GetDatabaseID());
+    if (cp) {
+      if (cp->suspendedSeasons > 0 || cp->suspendedMatches > 0)
+        tag = " [SUSP]";
+      else if (cp->isOnLoan)
+        tag = " [EMP]";
+      else if (cp->yellowCardsAccumulated > 0)
+        tag = " [" + int_to_str(cp->yellowCardsAccumulated) + "AM]";
+    }
+    std::string label = role + " " + name + tag + " | " + ovr + " " + fit;
     Vector3 color = GetButtonColor(i);
     const int pFit = playerData.at(i)->GetFitness();
-    if (pFit < 50)
+    if (cp && (cp->suspendedSeasons > 0 || cp->suspendedMatches > 0 || cp->isOnLoan))
+      color = Vector3(235, 60, 60);
+    else if (pFit < 50)
       color = Vector3(240, 85, 85);
     else if (pFit < 75)
       color = Vector3(245, 210, 75);
@@ -176,15 +213,28 @@ void GamePlanPage::GoLineupMenu() {
 void GamePlanPage::LineupMenuOnClick(Gui2Button* button) {
   Gui2Button* selected = lineupMenu->GetToggledButton(button);
   if (selected) {
-    // switch players
-    selected->SetToggled(false);
-    button->SetToggled(false);
+    int id1 = atoi(
+        selected->GetName().substr(selected->GetName().rfind("id") + 2, std::string::npos).c_str());
+    int id2 = atoi(
+        button->GetName().substr(button->GetName().rfind("id") + 2, std::string::npos).c_str());
 
     int rowSelected = lineupMenu->GetGrid()->GetRow(selected);
     int colSelected = lineupMenu->GetGrid()->GetColumn(selected);
     int rowButton = lineupMenu->GetGrid()->GetRow(button);
     int colButton = lineupMenu->GetGrid()->GetColumn(button);
     assert(rowSelected != -1 && colSelected != -1 && rowButton != -1 && colButton != -1);
+
+    // Block putting a suspended or loaned-out career player into the starting XI
+    if ((colSelected == 0 && IsCareerPlayerBlocked(id2)) ||
+        (colButton == 0 && IsCareerPlayerBlocked(id1))) {
+      selected->SetToggled(false);
+      button->SetToggled(false);
+      return;
+    }
+
+    // switch players
+    selected->SetToggled(false);
+    button->SetToggled(false);
 
     const int idxSelected = (colSelected == 0) ? rowSelected : (11 + rowSelected);
     const int idxButton = (colButton == 0) ? rowButton : (11 + rowButton);
@@ -200,10 +250,6 @@ void GamePlanPage::LineupMenuOnClick(Gui2Button* button) {
     lineupMenu->GetGrid()->UpdateLayout(0.35f);
     selected->SetFocus();
 
-    int id1 = atoi(
-        selected->GetName().substr(selected->GetName().rfind("id") + 2, std::string::npos).c_str());
-    int id2 = atoi(
-        button->GetName().substr(button->GetName().rfind("id") + 2, std::string::npos).c_str());
     teamData->SwitchPlayers(id1, id2);
     if (GetGameTask()->GetMatch()) {
       GetGameTask()->GetMatch()->GetTeam(teamID)->ApplySubstitution(id1, id2);
@@ -323,4 +369,62 @@ void GamePlanPage::TacticsMenuOnChange(Gui2Slider* slider, int id) {
   // printf("slider %i (%s) altered\n", id, slider->GetName().c_str());
   Properties& userProps = teamData->GetTacticsWritable().userProperties;
   userProps.Set(tacticsSliders.at(id).tacticName.c_str(), tacticsSliders.at(id).widget->GetValue());
+}
+
+void GamePlanPage::GoTakersMenu() {
+  Deactivate();
+
+  takersMenu = new GamePlanSubMenu(windowManager, buttonTakers, grid, "takers_submenu");
+  takersMenu->sig_OnClose.connect([this](...) { Reactivate(); });
+
+  const auto& pd = teamData->GetPlayerData();
+  const int starterCount = std::min(11, static_cast<int>(pd.size()));
+  if (starterCount <= 0) {
+    takersMenu->Show();
+    return;
+  }
+
+  const std::string pfx = "team" + int_to_str(teamData->GetDatabaseID()) + "_";
+  penaltyTakerIdx =
+      GetConfiguration()->GetInt((pfx + "penalty_taker").c_str(), std::min(10, starterCount - 1)) %
+      starterCount;
+  freekickTakerIdx =
+      GetConfiguration()->GetInt((pfx + "freekick_taker").c_str(), std::min(8, starterCount - 1)) %
+      starterCount;
+  cornerTakerIdx =
+      GetConfiguration()->GetInt((pfx + "corner_taker").c_str(), std::min(7, starterCount - 1)) %
+      starterCount;
+
+  auto labelFor = [&](const std::string& role, int idx) {
+    return role + ": " + pd.at(idx)->GetLastName() + " (OVR " +
+           int_to_str(pd.at(idx)->GetOverallRating()) + ")";
+  };
+
+  Gui2Button* btnPen =
+      takersMenu->AddButton("taker_pen", labelFor("Pênalti", penaltyTakerIdx), 0, 0);
+  Gui2Button* btnFk = takersMenu->AddButton("taker_fk", labelFor("Falta", freekickTakerIdx), 1, 0);
+  Gui2Button* btnCor =
+      takersMenu->AddButton("taker_cor", labelFor("Escanteio", cornerTakerIdx), 2, 0);
+
+  btnPen->sig_OnClick.connect([this, btnPen, starterCount, pfx, labelFor](...) {
+    penaltyTakerIdx = (penaltyTakerIdx + 1) % starterCount;
+    GetConfiguration()->SetInt((pfx + "penalty_taker").c_str(), penaltyTakerIdx);
+    GetConfiguration()->SaveFile(GetConfigFilename());
+    btnPen->SetCaption(labelFor("Pênalti", penaltyTakerIdx));
+  });
+  btnFk->sig_OnClick.connect([this, btnFk, starterCount, pfx, labelFor](...) {
+    freekickTakerIdx = (freekickTakerIdx + 1) % starterCount;
+    GetConfiguration()->SetInt((pfx + "freekick_taker").c_str(), freekickTakerIdx);
+    GetConfiguration()->SaveFile(GetConfigFilename());
+    btnFk->SetCaption(labelFor("Falta", freekickTakerIdx));
+  });
+  btnCor->sig_OnClick.connect([this, btnCor, starterCount, pfx, labelFor](...) {
+    cornerTakerIdx = (cornerTakerIdx + 1) % starterCount;
+    GetConfiguration()->SetInt((pfx + "corner_taker").c_str(), cornerTakerIdx);
+    GetConfiguration()->SaveFile(GetConfigFilename());
+    btnCor->SetCaption(labelFor("Escanteio", cornerTakerIdx));
+  });
+
+  btnPen->SetFocus();
+  takersMenu->Show();
 }

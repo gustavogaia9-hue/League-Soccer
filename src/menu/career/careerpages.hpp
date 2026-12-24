@@ -50,8 +50,10 @@ protected:
 private:
   std::string m_mode;
   Gui2Pulldown* teamSelectPulldown;
+  Gui2Pulldown* budgetSelectPulldown;
   Gui2EditLine* managerNameInput;
   std::string m_selectedTeamID;
+  int m_budgetMultiplier = 1;
 };
 
 // Career hub: season info, budget, objectives
@@ -94,9 +96,16 @@ public:
 
 protected:
   void PlaceBidForPlayer(long long amount);
+  void UpdateDraftLabels();
   std::string m_playerName;
-  long long m_askingPrice;
-  long long m_playerWage;
+  long long m_askingPrice = 0;
+  long long m_playerWage = 0;
+  long long m_offerAmount = 0;
+  long long m_offerWage = 0;
+  int m_offerYears = 3;
+  long long m_releaseClause = 0;
+  long long m_goalBonus = 0;
+  Gui2Caption* m_draftCaption = nullptr;
 };
 
 // 6.13 – Press conference / media interactions
@@ -212,6 +221,12 @@ class CareerCalendarPage : public Gui2Page {
 public:
   CareerCalendarPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
   virtual ~CareerCalendarPage();
+  void ProcessJoystickEvent(JoystickEvent* event) override;
+
+private:
+  void ReloadCalendar(int month, int filter);
+  int m_selectedMonth = -1;  // -1 = Todos, 0..11 = Jan..Dez
+  int m_compFilter = 0;      // 0=Todas, 1=Liga, 2=Copa Nac, 3=Continental, 4=Mundial
 };
 
 // Matchday Simulation
