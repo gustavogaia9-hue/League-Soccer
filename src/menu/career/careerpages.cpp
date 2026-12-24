@@ -1499,7 +1499,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
     }
   } catch (...) {
   }
-  pdLeague->SetSelected(m_filterLeagueID);
+  pdLeague->SetSelectedByName(m_filterLeagueID);
   pdLeague->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_filterLeagueID = pd->GetSelected();
     m_filterTeamID = "0";
@@ -1521,7 +1521,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
     }
   } catch (...) {
   }
-  pdTeam->SetSelected(m_filterTeamID);
+  pdTeam->SetSelectedByName(m_filterTeamID);
   pdTeam->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_filterTeamID = pd->GetSelected();
     ReloadMarket();
@@ -1535,7 +1535,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
   pdPos->AddEntry("Defesa (D)", "D");
   pdPos->AddEntry("Meio-Campo (M)", "M");
   pdPos->AddEntry("Ataque (F)", "F");
-  pdPos->SetSelected(m_filterPos);
+  pdPos->SetSelectedByName(m_filterPos);
   pdPos->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_filterPos = pd->GetSelected();
     ReloadMarket();
@@ -1549,7 +1549,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
   pdOvr->AddEntry("OVR: 72+", "72");
   pdOvr->AddEntry("OVR: 78+", "78");
   pdOvr->AddEntry("OVR: 83+", "83");
-  pdOvr->SetSelected(std::to_string(m_filterMinOvr));
+  pdOvr->SetSelectedByName(std::to_string(m_filterMinOvr));
   pdOvr->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_filterMinOvr = atoi(pd->GetSelected().c_str());
     ReloadMarket();
@@ -1563,7 +1563,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
   pdAge->AddEntry("Auge (22-27)", "2");
   pdAge->AddEntry("Experientes (28-31)", "3");
   pdAge->AddEntry("Veteranos (32+)", "4");
-  pdAge->SetSelected(std::to_string(m_filterAgeBucket));
+  pdAge->SetSelectedByName(std::to_string(m_filterAgeBucket));
   pdAge->sig_OnChange.connect([this](Gui2Pulldown* pd) {
     m_filterAgeBucket = atoi(pd->GetSelected().c_str());
     ReloadMarket();

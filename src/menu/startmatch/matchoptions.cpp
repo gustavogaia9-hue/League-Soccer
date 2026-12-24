@@ -61,8 +61,8 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
       buttonStart(nullptr),
       pageCreatedTime_ms(EnvironmentManager::GetInstance().GetTime_ms()),
       autoAdvanceTriggered(false) {
-  const int tid0 = atoi(GetMenuTask()->GetTeamID(0).c_str());
-  const int tid1 = atoi(GetMenuTask()->GetTeamID(1).c_str());
+  const int tid0 = GetMenuTask()->GetTeamID(0);
+  const int tid1 = GetMenuTask()->GetTeamID(1);
   TeamData td0(tid0 > 0 ? tid0 : 1);
   TeamData td1(tid1 > 0 ? tid1 : 2);
 
@@ -236,7 +236,7 @@ MatchOptionsPage::MatchOptionsPage(Gui2WindowManager* windowManager, const Gui2P
 MatchOptionsPage::~MatchOptionsPage() {}
 
 void MatchOptionsPage::RefreshKitPreview(int teamIndex) {
-  const int tid = atoi(GetMenuTask()->GetTeamID(teamIndex).c_str());
+  const int tid = GetMenuTask()->GetTeamID(teamIndex);
   TeamData td(tid > 0 ? tid : (teamIndex + 1));
   const int knum = GetMenuTask()->GetTeamKitNum(teamIndex);
   if (kitPreview[teamIndex])
@@ -246,7 +246,7 @@ void MatchOptionsPage::RefreshKitPreview(int teamIndex) {
 }
 
 void MatchOptionsPage::RefreshLineupList() {
-  const int tid = atoi(GetMenuTask()->GetTeamID(m_shownTeam).c_str());
+  const int tid = GetMenuTask()->GetTeamID(m_shownTeam);
   TeamData td(tid > 0 ? tid : (m_shownTeam + 1));
   if (lineupTitle)
     lineupTitle->SetCaption("11 TITULARES — " + td.GetName());
