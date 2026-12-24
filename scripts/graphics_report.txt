@@ -2,7 +2,7 @@ FC 27 Graphics Import Report
 ============================
 Club crests matched (official PNG): 111
 Club crests fallback generated: 9
-UV kit textures generated (Home + Away): 240
+UV kit textures generated (Home + Away): 1424
 Competition logos:
   - brasileirao_serie_a: OK
   - premier_league: OK

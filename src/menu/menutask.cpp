@@ -75,14 +75,12 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font* defaultFont,
   style->SetFont(e_TextType_Title, defaultFont);
   style->SetFont(e_TextType_ToolTip, defaultFont);
 
-  // Classic PES 5/6 Theme: Deep Navy, Silver, and Broadcast Gold
-  style->SetColor(e_DecorationType_Dark1, Vector3(12, 22, 45));  // Deep navy blue (backgrounds)
-  style->SetColor(e_DecorationType_Dark2,
-                  Vector3(45, 55, 80));  // Cool silver-blue (borders/inactive)
+  // Modern Pink, White, and Emerald Green Theme
+  style->SetColor(e_DecorationType_Dark1, Vector3(10, 38, 26));       // Deep emerald green (panels)
+  style->SetColor(e_DecorationType_Dark2, Vector3(24, 72, 48));       // Emerald border / inactive
   style->SetColor(e_DecorationType_Bright1, Vector3(255, 255, 255));  // Pure crisp white (text)
-  style->SetColor(e_DecorationType_Bright2,
-                  Vector3(255, 215, 0));  // Classic PES broadcast gold (hover/focus)
-  style->SetColor(e_DecorationType_Toggled, Vector3(210, 40, 40));  // PES Red (active/toggled)
+  style->SetColor(e_DecorationType_Bright2, Vector3(255, 95, 165));   // Vibrant pink (focus/hover)
+  style->SetColor(e_DecorationType_Toggled, Vector3(235, 55, 135));   // Magenta pink (active)
 
   windowManager->SetTimeStep_ms(10);
 

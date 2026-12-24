@@ -480,6 +480,49 @@ def main() -> int:
                 (logo_rel, kit_rel, c1_db, c2_db, tid),
             )
 
+    # 3) Guarantee 2 contrasting kits (_kit_01.png and _kit_02.png) for ALL remaining clubs
+    cur.execute(
+        "SELECT id, name, color1, color2 FROM teams WHERE kit_url IS NULL OR kit_url = ''"
+    )
+    extra_teams = cur.fetchall()
+    tmpl_256 = template_im.resize((256, 256), Image.Resampling.BILINEAR).convert("RGB")
+    tpx = tmpl_256.load()
+    for tid, tname, c1_str, c2_str in extra_teams:
+        c1 = parse_rgb_str(c1_str or "30, 90, 180")
+        c2 = parse_rgb_str(c2_str or "240, 240, 240")
+        if sum(c1) < 380:
+            a1, a2 = (242, 244, 248), c1
+        else:
+            a1, a2 = (24, 30, 44), c1
+        cslug = f"{slugify(tname)}_{tid}"
+        kit_rel = f"images_teams/world/{cslug}"
+        for kidx, (kc1, kc2) in enumerate(((c1, c2), (a1, a2)), start=1):
+            out_p = REPO_ROOT / "data" / "databases" / "default" / f"{kit_rel}_kit_0{kidx}.png"
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_im = Image.new("RGBA", (256, 256))
+            opx = out_im.load()
+            r1, g1, b1 = kc1
+            r2, g2, b2 = kc2
+            for y in range(256):
+                for x in range(256):
+                    r, g, b = tpx[x, y]
+                    if g > r + 10 and g > b + 10:
+                        lum = min(1.0, (g / 128.0) * 0.85 + 0.15)
+                        opx[x, y] = (int(r2 * lum), int(g2 * lum), int(b2 * lum), 255)
+                    elif r > 15 or g > 15 or b > 15:
+                        lum = min(1.15, max(0.25, (r + g + b) / (3.0 * 215.0)))
+                        opx[x, y] = (
+                            min(255, int(r1 * lum)),
+                            min(255, int(g1 * lum)),
+                            min(255, int(b1 * lum)),
+                            255,
+                        )
+                    else:
+                        opx[x, y] = (0, 0, 0, 255)
+            out_im.save(out_p, "PNG", optimize=True)
+            generated_kits += 1
+        cur.execute("UPDATE teams SET kit_url = ? WHERE id = ?", (kit_rel, tid))
+
     conn.commit()
     conn.close()
 

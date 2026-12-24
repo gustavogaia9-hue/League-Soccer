@@ -440,7 +440,7 @@ void PlayerController::_InterfereCommand(PlayerCommandQueue& commandQueue, bool 
   if (!teamHasBestPossession) {
     if (!byAnyMeans) {
       // if dot nears 1, it means opp is somewhat between ball and me
-      if (CouldWinABallDuelLikeliness() < 0.2f)
+      if (CouldWinABallDuelLikeliness() < 0.08f)
         return;
     }
 

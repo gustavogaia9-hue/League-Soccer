@@ -1429,6 +1429,7 @@ void AI_GetPass(Player* player, e_FunctionType passType, const Vector3& inputDir
   // SetGreenDebugPilon(playerPos);
 
   AI_GetAutoPass(passType, resultingTargetRel, resultingDirection, resultingPower);
+  resultingPower *= 0.84f;
 }
 
 Vector3 AI_GetShotDirection(Player* player, const Vector3& inputDirection,

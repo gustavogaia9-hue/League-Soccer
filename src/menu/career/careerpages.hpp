@@ -85,6 +85,7 @@ private:
   void ToggleNewsPage();
   void AdvanceTime();
   void ShowJobOfferDialog();
+  void ShowInboxDialog();
   void AcceptJobOffer();
   void DeclineJobOffer();
   void OpenSection(CareerHubSection section);
@@ -93,11 +94,21 @@ private:
   void GoMatchday();
 };
 
-// Transfer market browser
+// Transfer market browser (FIFA 15 player search across all clubs)
 class CareerTransferMarketPage : public Gui2Page {
 public:
   CareerTransferMarketPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
   virtual ~CareerTransferMarketPage();
+
+private:
+  void ReloadMarket();
+  std::string m_filterLeagueID = "0";
+  std::string m_filterTeamID = "0";
+  std::string m_filterPos = "ALL";
+  int m_filterMinOvr = 0;
+  int m_filterAgeBucket = 0;
+  std::string m_filterName;
+  Gui2EditLine* m_nameInput = nullptr;
 };
 
 class CareerTransferBidsPage : public Gui2Page {
@@ -118,6 +129,13 @@ protected:
   void PlaceBidForPlayer(long long amount);
   void UpdateDraftLabels();
   std::string m_playerName;
+  std::string m_clubName;
+  std::string m_clubLogo;
+  std::string m_pos = "CM";
+  int m_ovr = 72;
+  int m_pot = 78;
+  int m_age = 24;
+  long long m_marketValue = 0;
   long long m_askingPrice = 0;
   long long m_playerWage = 0;
   long long m_offerAmount = 0;
@@ -126,6 +144,7 @@ protected:
   long long m_releaseClause = 0;
   long long m_goalBonus = 0;
   Gui2Caption* m_draftCaption = nullptr;
+  Gui2Caption* m_bookSummaryCaption = nullptr;
 };
 
 // 6.13 – Press conference / media interactions

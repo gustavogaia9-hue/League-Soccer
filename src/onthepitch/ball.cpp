@@ -15,9 +15,9 @@
 Ball::Ball(Match* match) : match(match) {
   bounce = 0.62f;          // 1 = full bounce, 0 = no bounce
   linearBounce = 0.06f;    // bigger = more brake force
-  drag = 0.015f;           // previously 0.025f; // bigger = more
-  friction = 0.04f;        // bigger = more
-  linearFriction = 1.38f;  // PES 5/6 ground roll balance
+  drag = 0.022f;           // realistic air drag on passes/shots
+  friction = 0.045f;       // bigger = more
+  linearFriction = 1.75f;  // realistic grass roll friction
   gravity = -9.81f;
   grassHeight = 0.025f;
 

@@ -96,6 +96,13 @@ public:
     else
       return queuedFixture.GetData().team2KitNum;
   }
+  void SetTeamKitNum(int teamID, int kitNum) {
+    if (teamID == 0)
+      queuedFixture.Lock()->team1KitNum = kitNum;
+    else
+      queuedFixture.Lock()->team2KitNum = kitNum;
+    queuedFixture.Unlock();
+  }
   void SetMatchData(MatchData* matchData) {
     queuedFixture.Lock();
     queuedFixture->matchData = matchData;

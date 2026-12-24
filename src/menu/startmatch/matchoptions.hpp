@@ -19,6 +19,7 @@ public:
   virtual ~MatchOptionsPage();
 
   virtual void Process();
+  void ProcessJoystickEvent(JoystickEvent* event) override;
   void GoGamePlan(int teamIndex = 0);
   void GoLoadingMatchPage();
 
@@ -27,9 +28,16 @@ public:
 protected:
   void UpdateMatchDurationCaption();
   void UpdateDifficultyCaption();
+  void RefreshKitPreview(int teamIndex);
+  void RefreshLineupList();
 
   Gui2Slider* difficultySlider;
   Gui2Slider* matchDurationSlider;
+  Gui2Image* kitPreview[2] = {nullptr, nullptr};
+  Gui2Caption* kitLabel[2] = {nullptr, nullptr};
+  Gui2Caption* lineupCaption = nullptr;
+  Gui2Caption* lineupTitle = nullptr;
+  int m_shownTeam = 0;
   unsigned long pageCreatedTime_ms;
   bool autoAdvanceTriggered;
 };

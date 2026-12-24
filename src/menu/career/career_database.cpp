@@ -673,6 +673,14 @@ TransferBid CareerDatabase::PlaceBid(const std::string& playerName, long long bi
                                    playerName, bidAmount, offeredWage, contractYears);
 }
 
+void CareerDatabase::RegisterTransferTarget(const TransferTarget& target) {
+  for (const auto& t : m_transferTargets) {
+    if (t.name == target.name)
+      return;
+  }
+  m_transferTargets.push_back(target);
+}
+
 void CareerDatabase::WithdrawBid(const std::string& playerName, CareerActionSource source) {
   if (!m_activeSave || (source == CareerActionSource::USER && !CanManageClub(*m_activeSave))) {
     return;

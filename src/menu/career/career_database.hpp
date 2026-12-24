@@ -120,6 +120,7 @@ public:
 
   void PopulateTransferMarket();
   std::vector<TransferTarget> GetTransferTargets() const;
+  void RegisterTransferTarget(const TransferTarget& target);
   TransferBid PlaceBid(const std::string& playerName, long long bidAmount, int offeredWage,
                        int contractYears, CareerActionSource source = CareerActionSource::USER);
   std::vector<TransferBid>& GetActiveBids() { return m_activeBids; }

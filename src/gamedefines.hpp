@@ -27,8 +27,8 @@ const float _default_MatchDuration = 1.0f;
 
 const float _default_QuantizedDirectionBias = 0.0f;
 
-const float _default_AgilityFactor = 0.5f;
-const float _default_AccelerationFactor = 0.5f;
+const float _default_AgilityFactor = 0.78f;
+const float _default_AccelerationFactor = 0.78f;
 
 const float _default_ShortPass_AutoDirection = 0.4f;
 const float _default_ShortPass_AutoPower = 0.7f;
