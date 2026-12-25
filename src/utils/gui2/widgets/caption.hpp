@@ -1,6 +1,7 @@
 #ifndef _HPP_GUI2_VIEW_CAPTION
 #define _HPP_GUI2_VIEW_CAPTION
 
+#include "../style.hpp"
 #include "../view.hpp"
 #include "SDL2/SDL_ttf.h"
 #include "scene/objects/image2d.hpp"
