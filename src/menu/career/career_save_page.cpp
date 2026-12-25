@@ -190,8 +190,9 @@ void CareerSavePage::OnSaveSlot(int slotIndex) {
     dlg->sig_OnPositive.connect([this, dlg, slotIndex](...) {
       dlg->Exit();
       delete dlg;
+      SetFeedback("Salvando...");
       if (CareerDatabase::GetInstance().SaveCareerSlot(slotIndex)) {
-        SetFeedback(TRF("career_save_slot_success", {std::to_string(slotIndex)}));
+        SetFeedback("Progresso salvo! (Slot " + std::to_string(slotIndex) + ")");
         RefreshSlots();
       } else {
         SetFeedback(TR("career_save_failed"));
@@ -204,8 +205,9 @@ void CareerSavePage::OnSaveSlot(int slotIndex) {
     this->AddView(dlg);
     dlg->Show();
   } else {
+    SetFeedback("Salvando...");
     if (CareerDatabase::GetInstance().SaveCareerSlot(slotIndex)) {
-      SetFeedback(TRF("career_save_slot_success", {std::to_string(slotIndex)}));
+      SetFeedback("Progresso salvo! (Slot " + std::to_string(slotIndex) + ")");
       RefreshSlots();
     } else {
       SetFeedback(TR("career_save_failed"));

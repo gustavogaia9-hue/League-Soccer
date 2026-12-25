@@ -64,6 +64,39 @@ void Gui2Button::Redraw() {
   int x, y, w, h;
   windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
 
+  if (cardStyle) {
+    const bool selected = active && (IsFocussed() || (toggleable && toggled));
+    if (!active) {
+      image->DrawRectangle(0, 0, w, h, Vector3(220, 228, 223), 180);
+      image->DrawRectangle(0, 0, w, 2, Vector3(160, 175, 166), 220);
+      captionView->SetColor(Vector3(90, 115, 100));
+      captionView->SetOutlineColor(Vector3(220, 228, 223));
+    } else if (selected) {
+      const Vector3 pinkFill(236, 48, 132);
+      const Vector3 pinkRim(255, 210, 232);
+      image->DrawRectangle(0, 0, w, h, pinkFill, 255);
+      image->DrawRectangle(0, 0, w, 3, pinkRim, 255);
+      image->DrawRectangle(0, h - 3, w, 3, pinkRim, 255);
+      image->DrawRectangle(0, 0, 3, h, pinkRim, 255);
+      image->DrawRectangle(w - 3, 0, 3, h, pinkRim, 255);
+      captionView->SetColor(Vector3(255, 255, 255));
+      captionView->SetOutlineColor(Vector3(115, 12, 58));
+    } else {
+      const Vector3 whiteFill(248, 251, 249);
+      const Vector3 greenBorder(20, 88, 52);
+      const Vector3 greenText(12, 54, 32);
+      image->DrawRectangle(0, 0, w, h, whiteFill, 245);
+      image->DrawRectangle(0, 0, w, 2, greenBorder, 230);
+      image->DrawRectangle(0, h - 2, w, 2, greenBorder, 230);
+      image->DrawRectangle(0, 0, 2, h, greenBorder, 230);
+      image->DrawRectangle(w - 2, 0, 2, h, greenBorder, 230);
+      captionView->SetColor(greenText);
+      captionView->SetOutlineColor(whiteFill);
+    }
+    image->OnChange();
+    return;
+  }
+
   // Base background fill (always slightly transparent dark)
   Vector3 baseColor = windowManager->GetStyle()->GetColor(e_DecorationType_Dark1);
   if (!active) {
@@ -119,7 +152,9 @@ void Gui2Button::OnGainFocus() {
 }
 
 void Gui2Button::OnLoseFocus() {
-  fadeOut_ms = 0;
+  fadeOut_ms = cardStyle ? fadeOutTime_ms : 0;
+  if (cardStyle)
+    Redraw();
   sig_OnLoseFocus(this);
 }
 

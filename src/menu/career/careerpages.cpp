@@ -675,7 +675,13 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   AddView(root);
   root->Show();
 
-  // --- 1. TOP HEADER (Club Crest + Name left, Budget + Manager OVR right) ---
+  // --- 1. TOP HEADER (1970 Logo + Club Crest + Name left, Budget + Manager OVR right) ---
+  auto* badge1970 = new Gui2Caption(windowManager, "hub_hdr_1970", 2, 1.4f, 6.5f, 6.2f, "1970");
+  badge1970->SetTextType(e_TextType_Title);
+  badge1970->SetColor(Vector3(255, 95, 165));
+  root->AddView(badge1970);
+  badge1970->Show();
+
   std::string clubLogoPath = "media/menu/league.png";
   if (save && save->club.clubID > 0) {
     try {
@@ -686,46 +692,54 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
     } catch (...) {
     }
   }
-  auto* crest = new Gui2Image(windowManager, "hub_club_crest", 2, 1.2f, 5.5f, 7.2f);
+  auto* crest = new Gui2Image(windowManager, "hub_club_crest", 9.0f, 1.2f, 5.0f, 6.8f);
   crest->LoadImage(clubLogoPath);
   root->AddView(crest);
   crest->Show();
 
   auto* hdrTitle =
-      new Gui2Caption(windowManager, "hub_hdr_title", 8.5f, 1.5f, 48, 3.2f,
+      new Gui2Caption(windowManager, "hub_hdr_title", 15.0f, 1.4f, 43, 3.4f,
                       save ? (save->name + "  |  " + save->club.leagueName) : TR("career_nosave"));
-  hdrTitle->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  hdrTitle->SetTextType(e_TextType_Title);
+  hdrTitle->SetColor(Vector3(255, 255, 255));
   root->AddView(hdrTitle);
   hdrTitle->Show();
 
   auto* hdrSub = new Gui2Caption(
-      windowManager, "hub_hdr_sub", 8.5f, 4.8f, 48, 2.4f,
+      windowManager, "hub_hdr_sub", 15.0f, 5.0f, 43, 2.4f,
       save ? ("Técnico: " + save->managerName + "  |  Temp. " +
               std::to_string(save->season.currentSeason) + "  •  Sem. " +
               std::to_string(std::min(save->season.currentWeek, save->season.maxWeeks)) + "/" +
               std::to_string(save->season.maxWeeks))
            : "");
+  hdrSub->SetColor(Vector3(220, 240, 228));
   root->AddView(hdrSub);
   hdrSub->Show();
 
-  auto* hdrFinance =
-      new Gui2Caption(windowManager, "hub_hdr_finance", 58, 1.5f, 36, 5.5f,
-                      save ? ("Orçamento: " + FormatCareerMoney(save->transferBudget) + "\n" +
-                              "Salários: " + FormatCareerMoney(save->wageBudget) +
-                              "  |  OVR Téc: " + std::to_string(save->managerOverall))
-                           : "");
-  hdrFinance->SetColor(Vector3(120, 225, 145));
-  root->AddView(hdrFinance);
-  hdrFinance->Show();
+  auto* hdrBudget =
+      new Gui2Caption(windowManager, "hub_hdr_budget", 59, 1.4f, 36, 3.0f,
+                      save ? ("Orçamento: " + FormatCareerMoney(save->transferBudget)) : "");
+  hdrBudget->SetColor(Vector3(255, 95, 165));
+  root->AddView(hdrBudget);
+  hdrBudget->Show();
 
-  // --- 2. HORIZONTAL 6-TAB BAR (L1/R1) ---
-  const char* tabNames[6] = {"Avançar o tempo", "Menu do time",  "Negociação",
-                             "Meu time",        "Base de dados", "Sistema"};
+  auto* hdrWage = new Gui2Caption(windowManager, "hub_hdr_wage", 59, 4.8f, 36, 2.4f,
+                                  save ? ("Salários: " + FormatCareerMoney(save->wageBudget) +
+                                          "  |  OVR Téc: " + std::to_string(save->managerOverall))
+                                       : "");
+  hdrWage->SetColor(Vector3(255, 255, 255));
+  root->AddView(hdrWage);
+  hdrWage->Show();
+
+  // --- 2. HORIZONTAL 6-TAB BAR (L1/R1, FIFA 20 Card Style) ---
+  const char* tabNames[6] = {"Central",    "Elenco",    "Transferências",
+                             "Escritório", "Temporada", "Sistema"};
   for (int i = 0; i < 6; ++i) {
-    auto* tBtn = new Gui2Button(windowManager, "hub_top_tab_" + std::to_string(i), 2.0f + i * 15.4f,
-                                9.8f, 14.9f, 3.4f, tabNames[i]);
-    tBtn->SetColor(i == m_tab ? Vector3(70, 175, 245)
-                              : windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+    auto* tBtn = new Gui2Button(windowManager, "hub_top_tab_" + std::to_string(i), 2.0f + i * 15.6f,
+                                9.4f, 15.0f, 3.8f, tabNames[i]);
+    tBtn->SetCardStyle(true);
+    tBtn->SetToggleable(true);
+    tBtn->SetToggled(i == m_tab);
     tBtn->sig_OnClick.connect([this, i](...) { SwitchTab(i); });
     tBtn->SetActive(save != nullptr || i == 5);
     root->AddView(tBtn);
@@ -807,9 +821,12 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   Gui2Button* primaryBtn = nullptr;
   auto addAct = [&](const std::string& id, const std::string& label,
                     const std::function<void()>& fn, bool highlight = false) {
-    auto* b = new Gui2Button(windowManager, id, 0, 0, 54, 4.4f, label);
-    if (highlight)
-      b->SetColor(Vector3(90, 220, 125));
+    auto* b = new Gui2Button(windowManager, id, 0, 0, 54, 4.6f, label);
+    b->SetCardStyle(true);
+    if (highlight) {
+      b->SetToggleable(true);
+      b->SetToggled(true);
+    }
     b->sig_OnClick.connect([fn](...) { fn(); });
     actions->AddView(b, actRow++, 0);
     if (!primaryBtn)
@@ -838,8 +855,9 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
     }
     addAct("act_toggle_news", "Alternar Notícia (1 / 2)", [this] { ToggleNewsPage(); });
   } else if (m_tab == 1) {
-    addAct("act_squad", "Elenco, Cansaço & Empréstimos",
-           [this] { CreatePage(e_PageID_CareerSquadRoster); });
+    addAct(
+        "act_squad", "Elenco, Cansaço & Empréstimos",
+        [this] { CreatePage(e_PageID_CareerSquadRoster); }, true);
     addAct("act_train", "Treino & Recuperação", [this] { CreatePage(e_PageID_CareerTraining); });
     addAct("act_strat", "Estratégia & Tática", [this] { CreatePage(e_PageID_CareerStrategy); });
     addAct("act_youth", "Base de Jovens (Olheiro)",
@@ -857,7 +875,7 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
           [this] { ShowJobOfferDialog(); }, true);
     }
   } else if (m_tab == 3) {
-    addAct("act_office_inbox", inboxLabel, [this] { ShowInboxDialog(); }, unreadCount > 0);
+    addAct("act_office_inbox", inboxLabel, [this] { ShowInboxDialog(); }, true);
     addAct("act_fin", "Finanças & Orçamento", [this] { CreatePage(e_PageID_OwnerFinances); });
     addAct("act_stad", "Estádio & Upgrades", [this] { CreatePage(e_PageID_OwnerStadium); });
     addAct("act_spons", "Patrocinadores", [this] { CreatePage(e_PageID_OwnerSponsors); });
@@ -868,14 +886,17 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
         [this] { CreatePage(e_PageID_CareerStandings); }, true);
     addAct("act_cal", "Calendário Completo da Temporada",
            [this] { CreatePage(e_PageID_CareerCalendar); });
-    addAct("act_season", "Histórico & Revisão de Temporada",
+    addAct("act_season", "Sala de Troféus & Revisão de Temporada",
            [this] { CreatePage(e_PageID_CareerSeason); });
   } else {
-    addAct("act_save", "Salvar / Carregar Carreira", [this] {
-      Properties props;
-      props.Set("fromMenu", "false");
-      CreatePage(e_PageID_CareerSave, props);
-    });
+    addAct(
+        "act_save", "Salvar / Carregar Carreira",
+        [this] {
+          Properties props;
+          props.Set("fromMenu", "false");
+          CreatePage(e_PageID_CareerSave, props);
+        },
+        true);
     addAct("act_settings", "Configurações & Controles", [this] { CreatePage(e_PageID_Settings); });
     addAct("act_exit", "Sair para Menu Principal da Carreira", [this] {
       CareerDatabase::GetInstance().SaveCareerData();
@@ -887,7 +908,7 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   actions->UpdateLayout(0.4f, 0.4f, 0.25f, 0.25f);
   actions->Show();
 
-  // --- 4. RIGHT SIDEBAR (~35% width, 3 stacked blocks) ---
+  // --- 4. RIGHT SIDEBAR (~35% width, 3 stacked FIFA 20 cards) ---
   auto* rightPanel =
       new Gui2Frame(windowManager, "hub_right_panel", 62.5f, 14.5f, 33.5f, 65.5f, false);
   root->AddView(rightPanel);
@@ -899,18 +920,25 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   statusBox->Show();
 
   auto* stHdr =
-      new Gui2Caption(windowManager, "hub_st_hdr", 1.5f, 1.0f, 30, 2.5f, "STATUS DO TÉCNICO");
-  stHdr->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+      new Gui2Caption(windowManager, "hub_st_hdr", 1.5f, 1.0f, 30, 3.0f, "STATUS DO TÉCNICO");
+  stHdr->SetTextType(e_TextType_Title);
+  stHdr->SetColor(Vector3(255, 95, 165));
   statusBox->AddView(stHdr);
   stHdr->Show();
 
   auto* stOvr =
-      new Gui2Caption(windowManager, "hub_st_ovr", 1.5f, 4.5f, 30, 4.5f,
-                      "Overall Técnico: " + std::to_string(save->managerOverall) + " / 99\n" +
-                          "Confiança Diretoria: " + std::to_string(save->boardConfidence) + "%");
-  stOvr->SetColor(Vector3(90, 200, 255));
+      new Gui2Caption(windowManager, "hub_st_ovr", 1.5f, 5.2f, 30, 2.8f,
+                      "Overall Técnico: " + std::to_string(save->managerOverall) + " / 99");
+  stOvr->SetColor(Vector3(255, 255, 255));
   statusBox->AddView(stOvr);
   stOvr->Show();
+
+  auto* stConf =
+      new Gui2Caption(windowManager, "hub_st_conf", 1.5f, 9.0f, 30, 2.6f,
+                      "Confiança Diretoria: " + std::to_string(save->boardConfidence) + "%");
+  stConf->SetColor(Vector3(210, 235, 220));
+  statusBox->AddView(stConf);
+  stConf->Show();
 
   const char* trendStr =
       (save->managerOverallTrend > 0)
@@ -920,7 +948,7 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
       (save->managerOverallTrend > 0)
           ? Vector3(90, 230, 125)
           : ((save->managerOverallTrend < 0) ? Vector3(235, 75, 75) : Vector3(245, 210, 75));
-  auto* stTrend = new Gui2Caption(windowManager, "hub_st_trend", 1.5f, 13.5f, 30, 3.0f, trendStr);
+  auto* stTrend = new Gui2Caption(windowManager, "hub_st_trend", 1.5f, 13.5f, 30, 2.8f, trendStr);
   stTrend->SetColor(trendCol);
   statusBox->AddView(stTrend);
   stTrend->Show();
@@ -930,8 +958,9 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   rightPanel->AddView(matchBox);
   matchBox->Show();
 
-  auto* mHdr = new Gui2Caption(windowManager, "hub_m_hdr", 1.5f, 1.0f, 30, 2.5f, "PARTIDA DE HOJE");
-  mHdr->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  auto* mHdr = new Gui2Caption(windowManager, "hub_m_hdr", 1.5f, 1.0f, 30, 3.0f, "PARTIDA DE HOJE");
+  mHdr->SetTextType(e_TextType_Title);
+  mHdr->SetColor(Vector3(255, 95, 165));
   matchBox->AddView(mHdr);
   mHdr->Show();
 
@@ -943,14 +972,26 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
       break;
     }
   }
-  auto* mInfo = new Gui2Caption(
-      windowManager, "hub_m_info", 1.5f, 5.0f, 30, 12.0f,
-      (db.CanAdvanceSeason() ? "Fim da Temporada"
-                             : ("Rodada " + std::to_string(save->season.currentWeek) + " • " +
-                                save->club.leagueName + "\nAdversário: " + nextOpp)) +
-          "\nPosição na Tabela: " + std::to_string(leaguePos) + "º");
-  matchBox->AddView(mInfo);
-  mInfo->Show();
+  auto* mRound = new Gui2Caption(
+      windowManager, "hub_m_round", 1.5f, 5.2f, 30, 2.6f,
+      db.CanAdvanceSeason()
+          ? "Fim da Temporada"
+          : ("Rodada " + std::to_string(save->season.currentWeek) + " • " + save->club.leagueName));
+  mRound->SetColor(Vector3(255, 255, 255));
+  matchBox->AddView(mRound);
+  mRound->Show();
+
+  auto* mOpp =
+      new Gui2Caption(windowManager, "hub_m_opp", 1.5f, 9.0f, 30, 2.6f, "Adversário: " + nextOpp);
+  mOpp->SetColor(Vector3(210, 235, 220));
+  matchBox->AddView(mOpp);
+  mOpp->Show();
+
+  auto* mPos = new Gui2Caption(windowManager, "hub_m_pos", 1.5f, 13.0f, 30, 2.8f,
+                               "Posição na Tabela: " + std::to_string(leaguePos) + "º");
+  mPos->SetColor(Vector3(255, 195, 225));
+  matchBox->AddView(mPos);
+  mPos->Show();
 
   // Block 3: Mini-Calendário
   auto* calBox = new Gui2Frame(windowManager, "hub_cal_box", 0, 43.0f, 33.5f, 22.5f, true);
@@ -1699,12 +1740,14 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
 
   Gui2Button* btnBids =
       new Gui2Button(windowManager, "btn_tm_mybids", 2, 88, 28, 3.6f, TR("career_tm_mybids"));
+  btnBids->SetCardStyle(true);
   btnBids->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerTransferBids); });
   bgPanel->AddView(btnBids);
   btnBids->Show();
 
   Gui2Button* btnProcess =
       new Gui2Button(windowManager, "btn_tm_process", 33, 88, 28, 3.6f, TR("career_tm_process"));
+  btnProcess->SetCardStyle(true);
   btnProcess->sig_OnClick.connect([this](...) {
     CareerDatabase::GetInstance().ProcessPendingBids();
     CreatePage(e_PageID_CareerTransferBids);
@@ -1714,6 +1757,7 @@ CareerTransferMarketPage::CareerTransferMarketPage(Gui2WindowManager* windowMana
 
   Gui2Button* btnBack =
       new Gui2Button(windowManager, "btn_tm_back", 64, 88, 28, 3.6f, TR("career_back_hub"));
+  btnBack->SetCardStyle(true);
   btnBack->sig_OnClick.connect([this](...) { CreatePage(GetHubPageID()); });
   bgPanel->AddView(btnBack);
   btnBack->Show();
@@ -1805,12 +1849,14 @@ CareerTransferBidsPage::CareerTransferBidsPage(Gui2WindowManager* windowManager,
 
   Gui2Button* btnBack =
       new Gui2Button(windowManager, "btn_bids_back", 21, 88, 28, 3.6f, TR("career_back_market"));
+  btnBack->SetCardStyle(true);
   btnBack->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerTransferMarket); });
   bgPanel->AddView(btnBack);
   btnBack->Show();
 
   Gui2Button* btnHub =
       new Gui2Button(windowManager, "btn_bids_hub", 51, 88, 28, 3.6f, TR("career_back_hub"));
+  btnHub->SetCardStyle(true);
   btnHub->sig_OnClick.connect([this](...) { CreatePage(GetHubPageID()); });
   bgPanel->AddView(btnHub);
   btnHub->Show();
@@ -1978,6 +2024,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   auto* btnValMinus =
       new Gui2Button(windowManager, "btn_val_minus", 0, 0, 19.5f, 3.2f, "Valor -10%");
+  btnValMinus->SetCardStyle(true);
   btnValMinus->sig_OnClick.connect([this](...) {
     m_offerAmount = std::max(100000LL, m_offerAmount * 90 / 100);
     m_releaseClause = m_offerAmount * 2;
@@ -1986,6 +2033,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
   grid->AddView(btnValMinus, 0, 0);
 
   auto* btnValPlus = new Gui2Button(windowManager, "btn_val_plus", 0, 0, 19.5f, 3.2f, "Valor +10%");
+  btnValPlus->SetCardStyle(true);
   btnValPlus->sig_OnClick.connect([this](...) {
     m_offerAmount = m_offerAmount * 110 / 100;
     m_releaseClause = m_offerAmount * 2;
@@ -1995,6 +2043,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   auto* btnWageMinus =
       new Gui2Button(windowManager, "btn_wage_minus", 0, 0, 19.5f, 3.2f, "Salário -10%");
+  btnWageMinus->SetCardStyle(true);
   btnWageMinus->sig_OnClick.connect([this](...) {
     m_offerWage = std::max(500LL, m_offerWage * 90 / 100);
     m_goalBonus = std::max(500LL, m_offerWage / 5);
@@ -2004,6 +2053,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   auto* btnWagePlus =
       new Gui2Button(windowManager, "btn_wage_plus", 0, 0, 19.5f, 3.2f, "Salário +10%");
+  btnWagePlus->SetCardStyle(true);
   btnWagePlus->sig_OnClick.connect([this](...) {
     m_offerWage = m_offerWage * 110 / 100;
     m_goalBonus = std::max(500LL, m_offerWage / 5);
@@ -2013,6 +2063,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   auto* btnYearsMinus =
       new Gui2Button(windowManager, "btn_yrs_minus", 0, 0, 19.5f, 3.2f, "Duração -1 Ano");
+  btnYearsMinus->SetCardStyle(true);
   btnYearsMinus->sig_OnClick.connect([this](...) {
     m_offerYears = std::max(1, m_offerYears - 1);
     UpdateDraftLabels();
@@ -2021,6 +2072,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   auto* btnYearsPlus =
       new Gui2Button(windowManager, "btn_yrs_plus", 0, 0, 19.5f, 3.2f, "Duração +1 Ano");
+  btnYearsPlus->SetCardStyle(true);
   btnYearsPlus->sig_OnClick.connect([this](...) {
     m_offerYears = std::min(5, m_offerYears + 1);
     UpdateDraftLabels();
@@ -2029,12 +2081,15 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   Gui2Button* bidSubmit =
       new Gui2Button(windowManager, "btn_bid_submit", 0, 0, 19.5f, 3.8f, "ENVIAR OFERTA");
-  bidSubmit->SetColor(Vector3(90, 220, 125));
+  bidSubmit->SetCardStyle(true);
+  bidSubmit->SetToggleable(true);
+  bidSubmit->SetToggled(true);
   bidSubmit->sig_OnClick.connect([this](...) { PlaceBidForPlayer(m_offerAmount); });
   grid->AddView(bidSubmit, 3, 0);
 
   Gui2Button* bidMatchAsk =
       new Gui2Button(windowManager, "btn_bid_ask", 0, 0, 19.5f, 3.8f, "Aceitar Pedida");
+  bidMatchAsk->SetCardStyle(true);
   bidMatchAsk->sig_OnClick.connect([this](...) {
     m_offerAmount = m_askingPrice;
     PlaceBidForPlayer(m_offerAmount);
@@ -2053,6 +2108,7 @@ CareerTransferBidDetailPage::CareerTransferBidDetailPage(Gui2WindowManager* wind
 
   Gui2Button* btnBack = new Gui2Button(windowManager, "btn_detail_back", 26, 86, 44, 3.8f,
                                        "Esperar / Recusar e Voltar");
+  btnBack->SetCardStyle(true);
   btnBack->sig_OnClick.connect([this](...) { CreatePage(e_PageID_CareerTransferMarket); });
   bgPanel->AddView(btnBack);
   btnBack->Show();

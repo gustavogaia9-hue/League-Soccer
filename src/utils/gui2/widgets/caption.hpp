@@ -19,6 +19,7 @@ public:
   void SetColor(const Vector3& color);
   const Vector3& GetColor() const { return color; }
   void SetOutlineColor(const Vector3& outlineColor);
+  void SetTextType(e_TextType type);
   void SetTransparency(float trans);
 
   virtual void Redraw();
@@ -35,6 +36,7 @@ protected:
   std::string caption;
   Vector3 color;
   Vector3 outlineColor;
+  e_TextType textType = e_TextType_Caption;
   float transparency;
   float textWidth_percent;
   int renderedTextHeightPix;

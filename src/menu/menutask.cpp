@@ -69,10 +69,12 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font* defaultFont,
     }
   };
 
+  titleFont = TTF_OpenFont("media/fonts/oswald/Oswald-Bold.ttf", 52);
+
   style->SetFont(e_TextType_Default, defaultFont);
   style->SetFont(e_TextType_DefaultOutline, defaultOutlineFont);
   style->SetFont(e_TextType_Caption, defaultFont);
-  style->SetFont(e_TextType_Title, defaultFont);
+  style->SetFont(e_TextType_Title, titleFont ? titleFont : defaultFont);
   style->SetFont(e_TextType_ToolTip, defaultFont);
 
   // Modern Pink, White, and Emerald Green Theme
@@ -136,6 +138,10 @@ MenuTask::~MenuTask() {
     printf("exiting menutask.. ");
 
   delete windowManager->GetPageFactory();
+  if (titleFont) {
+    TTF_CloseFont(titleFont);
+    titleFont = nullptr;
+  }
 
   if (Verbose())
     printf("done\n");

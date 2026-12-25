@@ -73,13 +73,15 @@ CareerStandingsPage::CareerStandingsPage(Gui2WindowManager* windowManager,
   int currentWeek = activeSave ? activeSave->season.currentWeek : 1;
 
   Gui2Caption* title =
-      new Gui2Caption(windowManager, "cap_standings_title", 2, 1.5f, 90, 3,
+      new Gui2Caption(windowManager, "cap_standings_title", 2, 1.5f, 90, 3.2f,
                       "HUB DE COMPETIÇÕES — " + (leagueName.empty() ? "Temporada" : leagueName));
-  title->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
+  title->SetTextType(e_TextType_Title);
+  title->SetColor(Vector3(255, 95, 165));
   frame->AddView(title);
   title->Show();
 
-  Gui2Caption* subtitle = new Gui2Caption(windowManager, "cap_standings_sub", 2, 4.5f, 90, 2, "");
+  Gui2Caption* subtitle =
+      new Gui2Caption(windowManager, "cap_standings_sub", 2, 4.8f, 90, 2.2f, "");
   frame->AddView(subtitle);
   subtitle->Show();
   if (activeSave) {
@@ -93,14 +95,17 @@ CareerStandingsPage::CareerStandingsPage(Gui2WindowManager* windowManager,
                               "Artilharia"};
   for (int i = 0; i < 5; i++) {
     Gui2Button* tBtn = new Gui2Button(windowManager, "btn_hub_tab_" + std::to_string(i),
-                                      2.0f + i * 18.2f, 7.5f, 17.5f, 3.2f, tabLabels[i]);
+                                      2.0f + i * 18.2f, 7.5f, 17.5f, 3.4f, tabLabels[i]);
+    tBtn->SetCardStyle(true);
+    tBtn->SetToggleable(true);
+    tBtn->SetToggled(i == m_activeTab);
     tBtn->sig_OnClick.connect([this, i](...) { SwitchTab(i); });
     frame->AddView(tBtn);
     tBtn->Show();
     tabButtons.push_back(tBtn);
   }
 
-  tabHint = new Gui2Caption(windowManager, "cap_tab_hint", 2, 11.2f, 90, 2.0f,
+  tabHint = new Gui2Caption(windowManager, "cap_tab_hint", 2, 11.4f, 90, 2.0f,
                             "Use L1 / R1 (LB / RB) ou selecione as abas acima para alternar");
   tabHint->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
   frame->AddView(tabHint);
@@ -115,18 +120,23 @@ CareerStandingsPage::CareerStandingsPage(Gui2WindowManager* windowManager,
   // Bottom action bar
   Gui2Button* btnMatchday =
       new Gui2Button(windowManager, "btn_st_matchday", 2, 88, 28, 3.6f, TR("career_play_matchday"));
+  btnMatchday->SetCardStyle(true);
+  btnMatchday->SetToggleable(true);
+  btnMatchday->SetToggled(true);
   btnMatchday->sig_OnClick.connect([this](...) { GoMatchday(); });
   frame->AddView(btnMatchday);
   btnMatchday->Show();
 
   Gui2Button* btnSeason = new Gui2Button(windowManager, "btn_st_season", 33, 88, 28, 3.6f,
                                          TR("career_season_review_title"));
+  btnSeason->SetCardStyle(true);
   btnSeason->sig_OnClick.connect([this](...) { GoSeason(); });
   frame->AddView(btnSeason);
   btnSeason->Show();
 
   Gui2Button* btnBack =
       new Gui2Button(windowManager, "btn_st_back", 64, 88, 28, 3.6f, TR("career_back_hub"));
+  btnBack->SetCardStyle(true);
   btnBack->sig_OnClick.connect([this](...) { GoBack(); });
   frame->AddView(btnBack);
   btnBack->Show();

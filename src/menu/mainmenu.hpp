@@ -63,8 +63,14 @@ public:
   IntroPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData);
   virtual ~IntroPage();
 
+  virtual void Process();
   virtual void ProcessWindowingEvent(WindowingEvent* event);
   virtual void ProcessKeyboardEvent(KeyboardEvent* event);
+
+protected:
+  Gui2Image* fadeOverlay = nullptr;
+  unsigned long createdTime_ms = 0;
+  int lastAlpha = 255;
 };
 
 class OutroPage : public Gui2Page {

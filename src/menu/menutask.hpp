@@ -125,6 +125,7 @@ protected:
   e_MenuAction menuAction;
 
   Gui2Image* menuBackground;
+  TTF_Font* titleFont = nullptr;
   Lockable<QueuedFixture> queuedFixture;  // todo: we can probably unlock this stuff
 };
 

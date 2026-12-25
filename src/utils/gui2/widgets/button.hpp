@@ -32,12 +32,18 @@ public:
     this->toggled = onOff;
     Redraw();
   }
+  virtual void SetCardStyle(bool onOff) {
+    this->cardStyle = onOff;
+    Redraw();
+  }
   virtual void SetActive(bool onOff) {
     this->active = onOff;
-    if (onOff)
-      SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
-    else
-      SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Dark2));
+    if (!cardStyle) {
+      if (onOff)
+        SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+      else
+        SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Dark2));
+    }
     Redraw();
   }
 
@@ -61,6 +67,7 @@ protected:
   bool toggleable;
   bool toggled;
   bool active;
+  bool cardStyle = false;
 
   Vector3 color;
 };

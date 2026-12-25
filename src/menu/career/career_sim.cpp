@@ -589,7 +589,7 @@ void ApplyMatchCards(CareerSave& save, const std::vector<std::pair<int, int>>& p
       if (p.databaseID != dbID)
         continue;
       if (cards >= 2) {
-        p.suspendedSeasons = std::max(p.suspendedSeasons, 1);
+        p.suspendedMatches += 1;
       } else {
         p.yellowCardsAccumulated++;
         if (p.yellowCardsAccumulated >= 3) {

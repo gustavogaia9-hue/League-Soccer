@@ -49,6 +49,13 @@ void Gui2Caption::SetOutlineColor(const Vector3& outlineColor) {
   }
 }
 
+void Gui2Caption::SetTextType(e_TextType type) {
+  if (type != this->textType) {
+    this->textType = type;
+    Redraw();
+  }
+}
+
 void Gui2Caption::SetTransparency(float transparency) {
   if (transparency != this->transparency) {
     this->transparency = transparency;
@@ -73,11 +80,16 @@ void Gui2Caption::Redraw() {
                                    Uint8(textOutlineColor.coords[1]),
                                    Uint8(textOutlineColor.coords[2]), 255};
 
-  SDL_Surface* textSurfTmp = TTF_RenderUTF8_Blended(
-      windowManager->GetStyle()->GetFont(e_TextType_Caption), caption.c_str(), textColorSDL);
+  TTF_Font* mainFont = windowManager->GetStyle()->GetFont(textType);
+  if (!mainFont)
+    mainFont = windowManager->GetStyle()->GetFont(e_TextType_Caption);
+  TTF_Font* outlineFont = (textType == e_TextType_Title)
+                              ? mainFont
+                              : windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline);
+
+  SDL_Surface* textSurfTmp = TTF_RenderUTF8_Blended(mainFont, caption.c_str(), textColorSDL);
   SDL_Surface* textOutlineSurfTmp =
-      TTF_RenderUTF8_Blended(windowManager->GetStyle()->GetFont(e_TextType_DefaultOutline),
-                             caption.c_str(), textOutlineColorSDL);
+      TTF_RenderUTF8_Blended(outlineFont, caption.c_str(), textOutlineColorSDL);
 
   if (!textSurfTmp || !textOutlineSurfTmp) {
     SDL_FreeSurface(textSurfTmp);

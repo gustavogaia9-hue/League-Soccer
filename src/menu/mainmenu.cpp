@@ -62,44 +62,90 @@ void AddMainMenuCaption(Gui2WindowManager* windowManager, Gui2View* panel, const
 }  // namespace
 
 IntroPage::IntroPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
-    : Gui2Page(windowManager, pageData) {
-  // Immersive full-screen background overlay
-  Gui2Frame* splashBg = new Gui2Frame(windowManager, "frame_intro_bg", 0, 0, 100, 100, true);
-  this->AddView(splashBg);
-  splashBg->Show();
+    : Gui2Page(windowManager, pageData),
+      createdTime_ms(EnvironmentManager::GetInstance().GetTime_ms()) {
+  // Pelé #10 full-screen legends background
+  Gui2Image* bgArt = new Gui2Image(windowManager, "image_intro_pele", 0, 0, 100, 100);
+  bgArt->LoadImage("media/menu/backgrounds/intro01.png");
+  this->AddView(bgArt);
+  bgArt->Show();
 
-  constexpr float kLogoAspectRatio = 512.0f / 180.0f;
-  constexpr float kLogoHeight = 22.0f;
-  const float logoWidth = windowManager->GetWidthPercentForHeight(kLogoHeight, kLogoAspectRatio);
-  Gui2Image* logo = new Gui2Image(windowManager, "image_intro_logo", 50.0f - logoWidth * 0.5f, 20,
-                                  logoWidth, kLogoHeight);
-  logo->LoadImage("media/menu/main/title01.png");
-  splashBg->AddView(logo);
-  logo->Show();
+  // Subtle emerald-dark scrim behind title for high contrast
+  Gui2Image* scrim = new Gui2Image(windowManager, "image_intro_scrim", 0, 0, 100, 100);
+  int sx, sy, sw, sh;
+  windowManager->GetCoordinates(0, 0, 100, 100, sx, sy, sw, sh);
+  scrim->GetImage2D()->DrawRectangle(0, 0, sw, sh, Vector3(6, 20, 14), 115);
+  scrim->GetImage2D()->OnChange();
+  this->AddView(scrim);
+  scrim->Show();
 
-  Gui2Caption* subtitle =
-      new Gui2Caption(windowManager, "caption_intro_sub", 0, 45, 100, 3, TR("intro_title"));
+  // Heavy classic/sporty "1970" title using Oswald-Bold
+  Gui2Caption* title1970 =
+      new Gui2Caption(windowManager, "caption_intro_1970", 0, 22, 100, 18, "1970");
+  title1970->SetTextType(e_TextType_Title);
+  title1970->SetColor(Vector3(255, 255, 255));
+  title1970->SetOutlineColor(Vector3(10, 38, 26));
+  title1970->SetPosition(50.0f - title1970->GetTextWidthPercent() * 0.5f, 22);
+  this->AddView(title1970);
+  title1970->Show();
+
+  // Pink accent bar under 1970
+  Gui2Image* accentBar = new Gui2Image(windowManager, "image_intro_accent", 38, 42, 24, 0.8f);
+  int ax, ay, aw, ah;
+  windowManager->GetCoordinates(38, 42, 24, 0.8f, ax, ay, aw, ah);
+  accentBar->GetImage2D()->DrawRectangle(0, 0, aw, ah, Vector3(236, 48, 132), 255);
+  accentBar->GetImage2D()->OnChange();
+  this->AddView(accentBar);
+  accentBar->Show();
+
+  Gui2Caption* subtitle = new Gui2Caption(windowManager, "caption_intro_sub", 0, 45, 100, 3.8f,
+                                          "LEAGUE SOCCER  •  EDIÇÃO LENDAS");
+  subtitle->SetColor(Vector3(255, 195, 225));
+  subtitle->SetOutlineColor(Vector3(10, 30, 20));
   subtitle->SetPosition(50.0f - subtitle->GetTextWidthPercent() * 0.5f, 45);
-  subtitle->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
-  splashBg->AddView(subtitle);
+  this->AddView(subtitle);
   subtitle->Show();
 
-  Gui2Frame* promptPanel = new Gui2Frame(windowManager, "frame_intro_prompt", 30, 80, 40, 10, true);
-  splashBg->AddView(promptPanel);
+  Gui2Frame* promptPanel =
+      new Gui2Frame(windowManager, "frame_intro_prompt", 28, 79, 44, 8.5f, true);
+  this->AddView(promptPanel);
   promptPanel->Show();
-  Gui2Caption* prompt =
-      new Gui2Caption(windowManager, "caption_intro_prompt", 0, 3.5f, 40, 3, TR("intro_continue"));
-  prompt->SetPosition(20.0f - prompt->GetTextWidthPercent() * 0.5f, 3.5f);
-  prompt->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
+  Gui2Caption* prompt = new Gui2Caption(windowManager, "caption_intro_prompt", 0, 2.6f, 44, 3.2f,
+                                        "Pressione X / A / Start para continuar");
+  prompt->SetColor(Vector3(255, 255, 255));
+  prompt->SetPosition(22.0f - prompt->GetTextWidthPercent() * 0.5f, 2.6f);
   promptPanel->AddView(prompt);
   prompt->Show();
 
-  this->SetFocus();
+  // Black screen fade-in overlay (255 -> 0 over 1.4s)
+  fadeOverlay = new Gui2Image(windowManager, "image_intro_fade", 0, 0, 100, 100);
+  fadeOverlay->GetImage2D()->DrawRectangle(0, 0, sw, sh, Vector3(0, 0, 0), 255);
+  fadeOverlay->GetImage2D()->OnChange();
+  this->AddView(fadeOverlay);
+  fadeOverlay->Show();
 
+  this->SetFocus();
   this->Show();
 }
 
 IntroPage::~IntroPage() {}
+
+void IntroPage::Process() {
+  if (fadeOverlay && lastAlpha > 0) {
+    const unsigned long elapsed = EnvironmentManager::GetInstance().GetTime_ms() - createdTime_ms;
+    const float t = std::clamp(elapsed / 1400.0f, 0.0f, 1.0f);
+    const int alpha = static_cast<int>((1.0f - t) * 255.0f);
+    if (alpha != lastAlpha) {
+      lastAlpha = alpha;
+      int sx, sy, sw, sh;
+      windowManager->GetCoordinates(0, 0, 100, 100, sx, sy, sw, sh);
+      fadeOverlay->GetImage2D()->DrawRectangle(0, 0, sw, sh, Vector3(0, 0, 0), alpha);
+      fadeOverlay->GetImage2D()->OnChange();
+      if (alpha == 0)
+        fadeOverlay->Hide();
+    }
+  }
+}
 
 void IntroPage::ProcessWindowingEvent(WindowingEvent* event) {
   if (event->IsEscape() || event->IsActivate()) {
@@ -109,7 +155,8 @@ void IntroPage::ProcessWindowingEvent(WindowingEvent* event) {
 }
 
 void IntroPage::ProcessKeyboardEvent(KeyboardEvent* event) {
-  if (event->GetKeyOnce(SDLK_RETURN) || event->GetKeyOnce(SDLK_KP_ENTER)) {
+  if (event->GetKeyOnce(SDLK_RETURN) || event->GetKeyOnce(SDLK_KP_ENTER) ||
+      event->GetKeyOnce(SDLK_SPACE)) {
     CreatePage((int)e_PageID_MainMenu, 0);
     return;
   }
