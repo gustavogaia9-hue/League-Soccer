@@ -379,8 +379,8 @@ void Player::Process() {
 
     CastHumanoid()->Process();
 
-    if (!externalController) {
-      HumanController* hc = dynamic_cast<HumanController*>(CastController());
+    if (externalController) {
+      HumanController* hc = dynamic_cast<HumanController*>(GetController());
       if (hc) {
         auto& sb = hc->GetSpecialBuffer();
         if (sb.burstTimer_ms > 0) {

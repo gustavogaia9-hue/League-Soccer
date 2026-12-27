@@ -67,6 +67,11 @@ Copy-Item (Join-Path $dataSrc "locale") (Join-Path $OutDir "locale") -Recurse -F
 New-Item -ItemType Directory -Path (Join-Path $OutDir "data") -Force | Out-Null
 Copy-Item (Join-Path $dataSrc "football.config") (Join-Path $OutDir "data\football.config") -Force
 Copy-Item (Join-Path $dataSrc "locale") (Join-Path $OutDir "data\locale") -Recurse -Force
+$gcdbPath = Join-Path $dataSrc "gamecontrollerdb.txt"
+if (Test-Path $gcdbPath) {
+  Copy-Item $gcdbPath (Join-Path $OutDir "data\gamecontrollerdb.txt") -Force
+  Copy-Item $gcdbPath $OutDir -Force
+}
 
 $licensePath = Join-Path $RepoRoot "LICENSE"
 if (Test-Path $licensePath) { Copy-Item $licensePath $OutDir -Force }

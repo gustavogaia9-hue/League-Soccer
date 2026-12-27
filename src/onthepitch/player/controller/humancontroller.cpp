@@ -659,16 +659,21 @@ void HumanController::UpdateSpecialActionBuffer(const Vector3& stickDir) {
       hid->GetDeviceType() == e_HIDeviceType_Gamepad) {
     const int joyID = static_cast<HIDGamepad*>(hid)->GetGamepadID();
     SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+    float rx = 0.0f;
+    float ry = 0.0f;
     if (gc) {
-      const float rx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f;
-      const float ry = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f;
-      const float mag = std::sqrt(rx * rx + ry * ry);
-      if (mag > 0.60f) {
-        specialBuffer.r3FeintCooldown_ms = 400;
-        specialBuffer.burstTimer_ms = 160;
-        specialBuffer.burstKickPending = true;
-        specialBuffer.burstDirection = Vector3(rx / mag, -ry / mag, 0.0f);
-      }
+      rx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f;
+      ry = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f;
+    } else {
+      rx = UserEventManager::GetInstance().GetJoystickAxis(joyID, 2, true);
+      ry = UserEventManager::GetInstance().GetJoystickAxis(joyID, 3, true);
+    }
+    const float mag = std::sqrt(rx * rx + ry * ry);
+    if (mag > 0.60f) {
+      specialBuffer.r3FeintCooldown_ms = 400;
+      specialBuffer.burstTimer_ms = 160;
+      specialBuffer.burstKickPending = true;
+      specialBuffer.burstDirection = Vector3(rx / mag, -ry / mag, 0.0f);
     }
   }
 
