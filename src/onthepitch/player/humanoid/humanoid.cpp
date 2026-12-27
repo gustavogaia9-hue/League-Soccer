@@ -18,6 +18,7 @@
 #include "../../match.hpp"
 #include "../../shotaim.hpp"
 #include "../../team.hpp"
+#include "../controller/humancontroller.hpp"
 #include "../player.hpp"
 #include "humanoid_utils.hpp"
 #include "managers/resourcemanagerpool.hpp"
@@ -235,6 +236,15 @@ void Humanoid::Process() {
   }
 
   // okay, see if we need to requeue
+  if (!mayReQueue &&
+      (currentAnim->functionType == e_FunctionType_Shot ||
+       currentAnim->functionType == e_FunctionType_HighPass) &&
+      TouchPending()) {
+    HumanController* hc = dynamic_cast<HumanController*>(CastPlayer()->GetController());
+    if (hc && hc->IsFakeShotRequested()) {
+      mayReQueue = true;
+    }
+  }
 
   if (mayReQueue) {
     interruptAnim = e_InterruptAnim_ReQueue;

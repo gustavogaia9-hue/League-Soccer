@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
+#include "../../../hid/gamepad.hpp"
 #include "../../../main.hpp"
+#include "../../../managers/usereventmanager.hpp"
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../humanspeed.hpp"
 #include "../../playercontrolsettings.hpp"
@@ -22,6 +24,7 @@ void HumanController::SetPlayer(PlayerBase* player) {
 }
 
 void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
+  fakeShotRequested = false;
   CastPlayer()->SetDesiredTimeToBall_ms(0);
 
   _Preprocess();  // calculate some variables
@@ -62,11 +65,11 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
 
   // cancels
 
-  // shot cancel / fake shot (handles both buffered shot and quick Shot -> Pass tap within 260ms)
+  // shot cancel / fake shot (handles both buffered shot and quick Shot -> Pass tap within 300ms)
   const bool bufferedFakeShot = (actionMode == 2 && (actionButton == e_ButtonFunction_Shot ||
                                                      actionButton == e_ButtonFunction_HighPass));
   const bool quickTapFakeShot =
-      (lastShotCommandTime_ms > 0 && match->GetActualTime_ms() - lastShotCommandTime_ms <= 260 &&
+      (lastShotCommandTime_ms > 0 && match->GetActualTime_ms() - lastShotCommandTime_ms <= 300 &&
        !hid->GetPreviousButtonState(e_ButtonFunction_ShortPass));
   if ((bufferedFakeShot || quickTapFakeShot) && hid->GetButton(e_ButtonFunction_ShortPass) &&
       !match->IsInSetPiece()) {
@@ -74,6 +77,7 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
     gauge_ms = 0;
     actionBufferTime_ms = 0;
     lastShotCommandTime_ms = 0;
+    fakeShotRequested = true;
 
     // Fake Shot: immediately trigger a sharp cut in the stick direction if on the ball
     if (CastPlayer()->HasPossession() || match->GetDesignatedPossessionPlayer() == CastPlayer()) {
@@ -84,6 +88,31 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
       fakeShotCut.desiredVelocityFloat = dribbleVelocity;
       fakeShotCut.modifier |= e_PlayerCommandModifier_FakeShot;
       commandQueue.push_back(fakeShotCut);
+    }
+  }
+
+  // Right Stick (R3) quick feint / cut while on the ball
+  if (hid && hid->GetDeviceType() == e_HIDeviceType_Gamepad && !match->IsInSetPiece() &&
+      (CastPlayer()->HasPossession() || match->GetDesignatedPossessionPlayer() == CastPlayer())) {
+    const unsigned long now_ms = match->GetActualTime_ms();
+    if (now_ms - lastRightStickFeintTime_ms >= 350) {
+      const int joyID = static_cast<HIDGamepad*>(hid)->GetGamepadID();
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      if (gc) {
+        const float rx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f;
+        const float ry = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f;
+        const float mag = std::sqrt(rx * rx + ry * ry);
+        if (mag > 0.55f) {
+          lastRightStickFeintTime_ms = now_ms;
+          PlayerCommand feintCut;
+          feintCut.desiredFunctionType = e_FunctionType_BallControl;
+          feintCut.useDesiredMovement = true;
+          feintCut.desiredDirection = Vector3(rx / mag, -ry / mag, 0.0f);
+          feintCut.desiredVelocityFloat = dribbleVelocity;
+          feintCut.modifier |= e_PlayerCommandModifier_FakeShot;
+          commandQueue.push_back(feintCut);
+        }
+      }
     }
   }
 
@@ -640,7 +669,10 @@ void HumanController::_GetHidInput(Vector3& rawInputDirection, float& rawInputVe
         hid->GetButtonValue(e_ButtonFunction_Sprint) > 0.15f) {
       rawInputVelocityFloat = sprintSpeed;
     } else if (hid->GetButton(e_ButtonFunction_Dribble) ||
-               hid->GetButtonValue(e_ButtonFunction_Dribble) > 0.15f) {
+               hid->GetButtonValue(e_ButtonFunction_Dribble) > 0.15f ||
+               (hid->GetButton(e_ButtonFunction_Switch) &&
+                (CastPlayer()->HasPossession() ||
+                 match->GetDesignatedPossessionPlayer() == CastPlayer()))) {
       rawInputVelocityFloat = slowDribbleSpeed;
     } else if (!UsesFullyManualPlayerSwitching(*GetConfiguration()) &&
                switchModifier.ShouldBrake(hid->GetButton(e_ButtonFunction_Switch), actionMode != 0,

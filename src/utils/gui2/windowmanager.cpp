@@ -99,11 +99,12 @@ Gui2View* Gui2WindowManager::GetFocus() {
 void Gui2WindowManager::SetFocus(Gui2View* view) {
   if (focus == view)
     return;
-  if (focus) {
-    focus->SetInFocusPath(false);
-    focus->OnLoseFocus();
-  }
+  Gui2View* oldFocus = focus;
   focus = view;
+  if (oldFocus) {
+    oldFocus->SetInFocusPath(false);
+    oldFocus->OnLoseFocus();
+  }
   if (focus) {
     focus->SetInFocusPath(true);
     focus->OnGainFocus();

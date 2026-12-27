@@ -258,14 +258,16 @@ bool Scheduler::Run() {
               // printf("wiieee: %i .. %li .. %li\n", program->taskSequence->GetFrameTime(),
               // time_ms, startTimeRel_ms);
             } else {
-              // use absolute time: if not enough iterations have been done to get to frametime *
-              // timesran, start immediately
+              // use absolute time: cap accumulated lag to 50ms so hitches never cause time-lapse
+              // catch-up
               timeUntilDueEntry_ms =
                   (program->startTime +
                    program->taskSequence->GetSequenceTime() * program->timesRan) -
                   time_ms;
-              // printf("wiieee: %i .. %li .. %li\n", program->taskSequence->GetSequenceTime(),
-              // time_ms, timeUntilDueEntry_ms);
+              if (timeUntilDueEntry_ms < -50) {
+                program->startTime += (-timeUntilDueEntry_ms - 50);
+                timeUntilDueEntry_ms = -50;
+              }
             }
           }
         }

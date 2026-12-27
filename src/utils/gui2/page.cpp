@@ -86,9 +86,9 @@ Gui2Page::Gui2Page(Gui2WindowManager* windowManager, const Gui2PageData& pageDat
 Gui2Page::~Gui2Page() {}
 
 void Gui2Page::GoBack() {
-  // moved to View::Exit: sig_OnClose();
-
-  this->Exit();
+  this->Hide();
+  windowManager->SetFocus(nullptr);
+  windowManager->MarkForDeletion(this);
 
   windowManager->GetPagePath()->Pop();
   if (windowManager->GetPagePath()->GetPath().size() > 0) {
@@ -98,7 +98,6 @@ void Gui2Page::GoBack() {
     windowManager->GetPageFactory()->CreatePage(prevPage);
   }  // else: no mo menus :[
 
-  delete this;
   return;
 }
 
@@ -122,11 +121,11 @@ void Gui2Page::CreatePage(int pageID, void* data) {
 }
 
 void Gui2Page::CreatePage(int pageID, const Properties& properties, void* data) {
-  this->Exit();
+  this->Hide();
+  windowManager->SetFocus(nullptr);
+  windowManager->MarkForDeletion(this);
 
   windowManager->GetPageFactory()->CreatePage(pageID, properties, data);
-
-  delete this;
 }
 
 Gui2PageFactory::Gui2PageFactory() {

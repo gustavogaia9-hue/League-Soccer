@@ -29,6 +29,7 @@ public:
   float GetGaugeFactor() const;
   e_ButtonFunction GetActionButton() const { return actionButton; }
   bool IsSuperCancelling() const;
+  bool IsFakeShotRequested() const { return fakeShotRequested; }
 
   virtual void Reset();
 
@@ -52,6 +53,8 @@ protected:
   SprintTap sprintTap;
   SwitchModifierTracker switchModifier;
   unsigned long lastShotCommandTime_ms = 0;
+  unsigned long lastRightStickFeintTime_ms = 0;
+  bool fakeShotRequested = false;
 
   // stuff to keep track of analog stick (or keys even) so that we can use a direction once it's
   // been pointed in for a while, instead of directly

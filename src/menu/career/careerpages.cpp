@@ -3905,6 +3905,24 @@ void CareerMatchdayPage::PlayMatchFixture(int fixtureIndex) {
   // side -1 controls team 0, side 1 controls team 1.
   std::vector<SideSelection> sides(1);
   sides[0].controllerID = 0;
+  {
+    const std::vector<IHIDevice*>& controllers = GetControllers();
+    const int activeJoyID = GetMenuTask()->GetActiveJoystickID();
+    int fallbackGamepad = -1;
+    for (int i = 0; i < static_cast<int>(controllers.size()); i++) {
+      if (controllers.at(i)->GetDeviceType() == e_HIDeviceType_Gamepad) {
+        if (fallbackGamepad < 0)
+          fallbackGamepad = i;
+        if (static_cast<HIDGamepad*>(controllers.at(i))->GetGamepadID() == activeJoyID) {
+          sides[0].controllerID = i;
+          fallbackGamepad = -1;
+          break;
+        }
+      }
+    }
+    if (fallbackGamepad >= 0)
+      sides[0].controllerID = fallbackGamepad;
+  }
   // The career_match smoke test plays with the scripted gamepad: an idle
   // keyboard would leave the user's set pieces waiting for input.
   if (GetConfiguration()->GetBool("menu_smoke_test_gamepad_match", false)) {

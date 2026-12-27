@@ -1264,7 +1264,11 @@ bool MainMenuPage::GoImportDB() {
   return true;
 }
 
-// inhibit 'back' button from closing the game
+// inhibit 'back' button from closing the game, but allow directional navigation
 void MainMenuPage::ProcessWindowingEvent(WindowingEvent* event) {
-  event->Ignore();
+  if (event->IsEscape()) {
+    event->Ignore();
+    return;
+  }
+  Gui2Page::ProcessWindowingEvent(event);
 }

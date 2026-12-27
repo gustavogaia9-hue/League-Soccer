@@ -116,19 +116,36 @@ ControllerSelectPage::ControllerSelectPage(Gui2WindowManager* windowManager,
     if (device->GetDeviceType() == e_HIDeviceType_Gamepad)
       hasGamepad = true;
   }
+  const int activeJoyID = GetMenuTask()->GetActiveJoystickID();
+  bool hasActiveGamepadMatch = false;
+  for (IHIDevice* device : controllers) {
+    if (device->GetDeviceType() == e_HIDeviceType_Gamepad &&
+        static_cast<HIDGamepad*>(device)->GetGamepadID() == activeJoyID) {
+      hasActiveGamepadMatch = true;
+      break;
+    }
+  }
   for (unsigned int i = 0; i < controllers.size(); i++) {
     SideSelection side;
     side.controllerID = i;
     if (inGame && i < sides.size()) {
       side.side = sides.at(i).side;
     } else {
-      // Always start on No Team (side 0): no device should auto-participate.
-      // Only the first gamepad is auto-selected as Player 1; the keyboard never
-      // is, so it is not forced into every match (think gamepad-only testing).
+      // Start on No Team (side 0). Auto-assign only the active menu gamepad
+      // (or the first gamepad if none is active yet) as Player 1.
       side.side = 0;
       const e_HIDeviceType deviceType = controllers.at(i)->GetDeviceType();
-      const bool playerOneCandidate = deviceType == e_HIDeviceType_Gamepad ||
-                                      (!hasGamepad && deviceType == e_HIDeviceType_Keyboard);
+      bool playerOneCandidate = false;
+      if (deviceType == e_HIDeviceType_Gamepad) {
+        if (hasActiveGamepadMatch) {
+          playerOneCandidate =
+              (static_cast<HIDGamepad*>(controllers.at(i))->GetGamepadID() == activeJoyID);
+        } else {
+          playerOneCandidate = true;
+        }
+      } else if (!hasGamepad && deviceType == e_HIDeviceType_Keyboard) {
+        playerOneCandidate = true;
+      }
       if (!autoAssignedPlayerOne && playerOneCandidate) {
         side.side = -1;
         autoAssignedPlayerOne = true;
