@@ -8,6 +8,18 @@
 
 class Player;
 
+struct SpecialActionBuffer {
+  bool shotArmed = false;
+  int shotArmTimer_ms = 0;
+  bool shotReadyToFire = false;
+  int fakeShotCooldown_ms = 0;
+  int r3FeintCooldown_ms = 0;
+  int burstTimer_ms = 0;
+  bool burstKickPending = false;
+  Vector3 burstDirection = Vector3(0, -1, 0);
+  bool closeDribbleActive = false;
+};
+
 class HumanController : public PlayerController {
 public:
   HumanController(Match* match, IHIDevice* hid);
@@ -30,11 +42,13 @@ public:
   e_ButtonFunction GetActionButton() const { return actionButton; }
   bool IsSuperCancelling() const;
   bool IsFakeShotRequested() const { return fakeShotRequested; }
+  SpecialActionBuffer& GetSpecialBuffer() { return specialBuffer; }
 
   virtual void Reset();
 
 protected:
   void _GetHidInput(Vector3& rawInputDirection, float& rawInputVelocityFloat);
+  void UpdateSpecialActionBuffer(const Vector3& stickDir);
 
   IHIDevice* hid;
 
@@ -55,6 +69,7 @@ protected:
   unsigned long lastShotCommandTime_ms = 0;
   unsigned long lastRightStickFeintTime_ms = 0;
   bool fakeShotRequested = false;
+  SpecialActionBuffer specialBuffer;
 
   // stuff to keep track of analog stick (or keys even) so that we can use a direction once it's
   // been pointed in for a while, instead of directly

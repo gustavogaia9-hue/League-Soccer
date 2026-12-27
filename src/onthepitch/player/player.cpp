@@ -21,6 +21,7 @@
 #include "../team.hpp"
 #include "base/geometry/triangle.hpp"
 #include "controller/elizacontroller.hpp"
+#include "controller/humancontroller.hpp"
 #include "controller/strategies/strategy.hpp"
 #include "utils/localization.hpp"
 
@@ -377,6 +378,35 @@ void Player::Process() {
     Vector3 posBefore = CastHumanoid()->GetPosition();
 
     CastHumanoid()->Process();
+
+    if (!externalController) {
+      HumanController* hc = dynamic_cast<HumanController*>(CastController());
+      if (hc) {
+        auto& sb = hc->GetSpecialBuffer();
+        if (sb.burstTimer_ms > 0) {
+          sb.burstTimer_ms = std::max(0, sb.burstTimer_ms - 10);
+          const Vector3 dir2D = sb.burstDirection.Get2D().GetNormalized(GetDirectionVec());
+          CastHumanoid()->OffsetPosition(dir2D * 0.045f);
+          if (sb.burstKickPending) {
+            sb.burstKickPending = false;
+            Vector3 ballTargetPos = GetPosition() + dir2D * 0.65f;
+            ballTargetPos.coords[2] = 0.11f;
+            match->GetBall()->SetPosition(ballTargetPos);
+            match->GetBall()->Touch(dir2D * 6.8f);
+          }
+        } else if (sb.closeDribbleActive &&
+                   (hasPossession || match->GetDesignatedPossessionPlayer() == this)) {
+          Vector3 ballPos = match->GetBall()->Predict(0);
+          Vector3 toBall = (ballPos - GetPosition()).Get2D();
+          if (toBall.GetLength() > 0.78f && ballPos.coords[2] < 0.5f) {
+            Vector3 clamped = GetPosition() + toBall.GetNormalized(GetDirectionVec()) * 0.72f;
+            clamped.coords[2] = ballPos.coords[2];
+            match->GetBall()->SetPosition(clamped);
+            match->GetBall()->Touch(GetDirectionVec() * std::max(2.5f, GetFloatVelocity()));
+          }
+        }
+      }
+    }
 
     Vector3 posAfter = CastHumanoid()->GetPosition();
 

@@ -137,13 +137,16 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
   // execute buffer?
 
   if (actionMode == 2) {
-    if (!hid->GetButton(actionButton) ||
-        (hid->GetButton(actionButton) &&
-         gauge_ms >
-             500) ||  // allow anim to kick in before queue is complete (before button is released),
-                      // it will usually touch ball after the remaining time anyway, so we still
-                      // have time to add more power, yet still respond as fast as possible
-        (!CastPlayer()->HasPossession() && !match->IsInSetPiece() && actionBufferTime_ms > 0)) {
+    const bool shotGateCleared = (actionButton != e_ButtonFunction_Shot) || match->IsInSetPiece() ||
+                                 specialBuffer.shotReadyToFire;
+    if (shotGateCleared &&
+        (!hid->GetButton(actionButton) ||
+         (hid->GetButton(actionButton) &&
+          gauge_ms > 500) ||  // allow anim to kick in before queue is complete (before button is
+                              // released), it will usually touch ball after the remaining time
+                              // anyway, so we still have time to add more power, yet still respond
+                              // as fast as possible
+         (!CastPlayer()->HasPossession() && !match->IsInSetPiece() && actionBufferTime_ms > 0))) {
       int baseTime_ms =
           60;  // substract a little because we can't really press a button shorter than this
       float gaugeFactor = (gauge_ms - baseTime_ms) * (1.0f / float(1000 - baseTime_ms));
@@ -205,24 +208,26 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
 
       } else if (actionButton == e_ButtonFunction_LongPass) {
         PlayerCommand command;
-        // L1 + Triangle (LB + Y): Lob Through Ball (aerial pass into space)
+        // Triangle (Y): Through ball ahead of teammate; L1 + Triangle (LB + Y): Lob Through Ball
         const bool lobThrough = hid->GetButton(e_ButtonFunction_Switch);
-        command.desiredFunctionType =
-            lobThrough ? e_FunctionType_HighPass : e_FunctionType_LongPass;
+        command.desiredFunctionType = e_FunctionType_LongPass;
         command.useDesiredMovement = false;
         command.useDesiredLookAt = false;
 
-        float inputPower = clamp(pow(gaugeFactor, lobThrough ? 0.58f : 0.65f), 0.01f, 1.0f);
+        float inputPower = clamp(pow(gaugeFactor, lobThrough ? 0.56f : 0.65f), 0.01f, 1.0f);
         command.touchInfo.inputDirection = inputDirection;
         command.touchInfo.inputPower = inputPower;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal(
             "gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal(
             "gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
-        AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection,
+        AI_GetPass(CastPlayer(), e_FunctionType_LongPass, command.touchInfo.inputDirection,
                    command.touchInfo.inputPower, command.touchInfo.autoDirectionBias,
                    command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection,
                    command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
+        if (lobThrough) {
+          command.desiredFunctionType = e_FunctionType_HighPass;
+        }
 
         commandQueue.push_back(command);
 
@@ -247,6 +252,8 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
         commandQueue.push_back(command);
 
       } else if (actionButton == e_ButtonFunction_Shot) {
+        specialBuffer.shotArmed = false;
+        specialBuffer.shotReadyToFire = false;
         lastShotCommandTime_ms = match->GetActualTime_ms();
         PlayerCommand command;
         command.desiredFunctionType = e_FunctionType_Shot;
@@ -576,6 +583,18 @@ void HumanController::Process() {
           !hid->GetPreviousButtonState(e_ButtonFunction_Shot) && allowShot) {
         actionMode = 2;
         actionButton = e_ButtonFunction_Shot;
+        if (!match->IsInSetPiece() &&
+            (CastPlayer()->HasPossession() ||
+             match->GetDesignatedPossessionPlayer() == CastPlayer() ||
+             (match->GetBall()->Predict(0).Get2D() - CastPlayer()->GetPosition().Get2D())
+                     .GetLength() < 1.6f)) {
+          specialBuffer.shotArmed = true;
+          specialBuffer.shotArmTimer_ms = 0;
+          specialBuffer.shotReadyToFire = false;
+        } else {
+          specialBuffer.shotArmed = false;
+          specialBuffer.shotReadyToFire = true;
+        }
       }
     }
   }
@@ -591,6 +610,8 @@ void HumanController::Process() {
     }
   }
 
+  UpdateSpecialActionBuffer(currentDirection);
+
   sprintTap.Update(match->GetActualTime_ms(),
                    hid->GetButton(e_ButtonFunction_Sprint) &&
                        !hid->GetPreviousButtonState(e_ButtonFunction_Sprint),
@@ -600,6 +621,60 @@ void HumanController::Process() {
       actionMode != 0, match->GetActualTime_ms());
   if (requestRun && !fullyManualSwitching && !IsSuperCancelling() && hasPossession)
     team->GetController()->ApplyAttackingRun();
+}
+
+void HumanController::UpdateSpecialActionBuffer(const Vector3& stickDir) {
+  if (specialBuffer.fakeShotCooldown_ms > 0)
+    specialBuffer.fakeShotCooldown_ms = std::max(0, specialBuffer.fakeShotCooldown_ms - 10);
+  if (specialBuffer.r3FeintCooldown_ms > 0)
+    specialBuffer.r3FeintCooldown_ms = std::max(0, specialBuffer.r3FeintCooldown_ms - 10);
+
+  const bool onBall =
+      CastPlayer()->HasPossession() || match->GetDesignatedPossessionPlayer() == CastPlayer() ||
+      (match->GetBall()->Predict(0).Get2D() - CastPlayer()->GetPosition().Get2D()).GetLength() <
+          1.5f;
+
+  // 1. Fake Shot cancellation window (250ms)
+  if (specialBuffer.shotArmed) {
+    specialBuffer.shotArmTimer_ms += 10;
+    if (hid->GetButton(e_ButtonFunction_ShortPass) && specialBuffer.fakeShotCooldown_ms <= 0 &&
+        !match->IsInSetPiece()) {
+      actionMode = 0;
+      gauge_ms = 0;
+      actionBufferTime_ms = 0;
+      specialBuffer.shotArmed = false;
+      specialBuffer.shotReadyToFire = false;
+      specialBuffer.fakeShotCooldown_ms = 350;
+      fakeShotRequested = true;
+      specialBuffer.burstTimer_ms = 160;
+      specialBuffer.burstKickPending = true;
+      specialBuffer.burstDirection = stickDir.GetNormalized(CastPlayer()->GetDirectionVec());
+    } else if (specialBuffer.shotArmTimer_ms >= 250) {
+      specialBuffer.shotReadyToFire = true;
+    }
+  }
+
+  // 2. Right Stick (R3) instant feint / cut (0.4s cooldown)
+  if (onBall && !match->IsInSetPiece() && specialBuffer.r3FeintCooldown_ms <= 0 && hid &&
+      hid->GetDeviceType() == e_HIDeviceType_Gamepad) {
+    const int joyID = static_cast<HIDGamepad*>(hid)->GetGamepadID();
+    SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+    if (gc) {
+      const float rx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32768.0f;
+      const float ry = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32768.0f;
+      const float mag = std::sqrt(rx * rx + ry * ry);
+      if (mag > 0.60f) {
+        specialBuffer.r3FeintCooldown_ms = 400;
+        specialBuffer.burstTimer_ms = 160;
+        specialBuffer.burstKickPending = true;
+        specialBuffer.burstDirection = Vector3(rx / mag, -ry / mag, 0.0f);
+      }
+    }
+  }
+
+  // 3. L1 close dribble active flag
+  specialBuffer.closeDribbleActive =
+      onBall && !match->IsInSetPiece() && hid->GetButton(e_ButtonFunction_Switch);
 }
 
 bool HumanController::IsSuperCancelling() const {

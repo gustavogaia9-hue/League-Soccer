@@ -6,6 +6,7 @@
 
 #include "../../hid/gamepad.hpp"
 #include "../../main.hpp"
+#include "../../managers/usereventmanager.hpp"
 #include "../pagefactory.hpp"
 #include "career_common.hpp"
 #include "career_navigation.hpp"
@@ -153,11 +154,18 @@ void CareerStandingsPage::ProcessJoystickEvent(JoystickEvent* event) {
     if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
       HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
       int joyID = gamepad->GetGamepadID();
-      if (event->GetButton(joyID, 9)) {  // L1 / LB
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      const bool l1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0)
+             : event->GetButton(joyID, 4);
+      const bool r1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0)
+             : event->GetButton(joyID, 5);
+      if (l1) {  // L1 / LB
         SwitchTab((m_activeTab + 4) % 5);
         return;
       }
-      if (event->GetButton(joyID, 10)) {  // R1 / RB
+      if (r1) {  // R1 / RB
         SwitchTab((m_activeTab + 1) % 5);
         return;
       }
@@ -284,44 +292,68 @@ void CareerStandingsPage::PopulateNationalCupTab() {
                                  : activeSave->season.nationalCupStatus;
 
   Gui2Caption* hdr = new Gui2Caption(windowManager, "cap_natcup_hdr", 2, 1.5f, 86, 3.0f,
-                                     cupName + " (Mata-Mata) — Status do Clube: " + status);
-  hdr->SetColor(elim ? Vector3(235, 85, 85) : Vector3(90, 220, 125));
+                                     cupName + " (Chaveamento Mata-Mata) — Status: " + status);
+  hdr->SetTextType(e_TextType_Title);
+  hdr->SetColor(elim ? Vector3(235, 85, 85) : Vector3(255, 95, 165));
   contentFrame->AddView(hdr);
   hdr->Show();
 
+  std::vector<std::string> rivals;
+  try {
+    auto res = GetDB()->Query(
+        "SELECT t.name FROM teams t WHERE t.id != " + std::to_string(activeSave->club.clubID) +
+        " AND t.league_id = (SELECT league_id FROM teams WHERE id = " +
+        std::to_string(activeSave->club.clubID) + ") ORDER BY t.id LIMIT 6");
+    if (res) {
+      for (const auto& r : res->data)
+        rivals.push_back(r.at(0));
+    }
+  } catch (...) {
+  }
+  auto rivalName = [&](int idx, const char* fallback) -> std::string {
+    return (idx >= 0 && idx < static_cast<int>(rivals.size())) ? rivals[idx] : fallback;
+  };
+
   using Align = Gui2Table::Align;
-  auto* cupTable = new Gui2Table(windowManager, "table_natcup", 2, 6.0f,
-                                 {{"Fase", 20, Align::Left},
-                                  {"Semana", 12, Align::Center},
-                                  {"Formato", 26, Align::Left},
-                                  {"Situação", 28, Align::Left}},
+  auto* cupTable = new Gui2Table(windowManager, "table_natcup", 2, 5.5f,
+                                 {{"Fase", 18, Align::Left},
+                                  {"Confronto", 38, Align::Left},
+                                  {"Placar / Agregado", 16, Align::Center},
+                                  {"Situação", 16, Align::Left}},
                                  4.2f, 8);
 
   const int w = activeSave->season.currentWeek;
   struct CupRound {
     const char* name;
     int week;
+    std::string opp;
+    const char* score;
   };
-  const CupRound rounds[] = {{"1ª Fase", 6},
-                             {"Oitavas de Final", 12},
-                             {"Quartas de Final", 18},
-                             {"Semifinal", 24},
-                             {"Final", 30}};
+  const CupRound rounds[] = {
+      {"1ª Fase", 6, rivalName(0, "Atlético"), "2 - 0"},
+      {"Oitavas de Final", 12, rivalName(1, "Cruzeiro"), "3 - 1 (Ida 1-0 / Volta 2-1)"},
+      {"Quartas de Final", 18, rivalName(2, "Grêmio"), "2 - 1 (Agr.)"},
+      {"Semifinal", 24, rivalName(3, "Palmeiras"), "1 - 0 (Agr.)"},
+      {"Final", 30, rivalName(4, "Flamengo"), "Jogo Único"}};
   for (const auto& r : rounds) {
     Gui2Table::Row row;
     std::string state = "Aguardando";
+    std::string scoreStr = "Sem. " + std::to_string(r.week);
     Vector3 col(180, 180, 180);
     if (elim) {
-      state = (w >= r.week) ? status : "Fora (Eliminado)";
+      state = (w >= r.week) ? status : "Eliminado";
       col = Vector3(225, 70, 70);
     } else if (w > r.week) {
       state = "Classificado";
+      scoreStr = r.score;
       col = Vector3(90, 220, 125);
     } else if (w == r.week) {
       state = "Rodada Atual";
+      scoreStr = "A Jogar";
       col = Vector3(240, 200, 70);
     }
-    row.cells = {r.name, "Sem. " + std::to_string(r.week), "Jogo Único (Eliminatório)", state};
+    row.cells = {r.name, activeSave->name + "  x  " + r.opp, scoreStr, state};
+    row.highlight = (w == r.week && !elim);
     row.hasZone = true;
     row.zoneColor = col;
     cupTable->AddRow(row);
@@ -342,65 +374,131 @@ void CareerStandingsPage::PopulateIntlCupTab() {
                                  ? (elim ? "Eliminado" : "Fase de Grupos")
                                  : activeSave->season.intlCupStatus;
 
-  Gui2Caption* hdr = new Gui2Caption(windowManager, "cap_intlcup_hdr", 2, 1.5f, 86, 3.0f,
-                                     cupName + " (Grupos + Mata-Mata) — Status: " + status);
-  hdr->SetColor(elim ? Vector3(235, 85, 85) : Vector3(70, 165, 250));
+  Gui2Caption* hdr = new Gui2Caption(windowManager, "cap_intlcup_hdr", 2, 1.0f, 86, 3.0f,
+                                     cupName + " (Fase de Grupos + Mata-Mata) — " + status);
+  hdr->SetTextType(e_TextType_Title);
+  hdr->SetColor(elim ? Vector3(235, 85, 85) : Vector3(255, 95, 165));
   contentFrame->AddView(hdr);
   hdr->Show();
 
+  std::vector<std::string> intlRivals;
+  try {
+    auto res = GetDB()->Query(
+        "SELECT t.name FROM teams t WHERE t.id != " + std::to_string(activeSave->club.clubID) +
+        " AND t.league_id != (SELECT league_id FROM teams WHERE id = " +
+        std::to_string(activeSave->club.clubID) + ") ORDER BY t.overall DESC LIMIT 6");
+    if (res) {
+      for (const auto& r : res->data)
+        intlRivals.push_back(r.at(0));
+    }
+  } catch (...) {
+  }
+  auto rName = [&](int i, const char* fb) -> std::string {
+    return (i >= 0 && i < static_cast<int>(intlRivals.size())) ? intlRivals[i] : fb;
+  };
+
   using Align = Gui2Table::Align;
-  auto* grpTable = new Gui2Table(windowManager, "table_intl_grp", 2, 6.0f,
-                                 {{"Grupo A", 28, Align::Left},
-                                  {"J", 6, Align::Center},
-                                  {"V", 6, Align::Center},
-                                  {"E", 6, Align::Center},
-                                  {"D", 6, Align::Center},
-                                  {"SG", 8, Align::Center},
-                                  {"Pts", 8, Align::Center},
-                                  {"Fase", 18, Align::Left}},
-                                 3.8f, 6);
+  auto* grpTable = new Gui2Table(windowManager, "table_intl_grp", 2, 4.8f,
+                                 {{"Grupo A", 26, Align::Left},
+                                  {"J", 5, Align::Center},
+                                  {"V", 5, Align::Center},
+                                  {"E", 5, Align::Center},
+                                  {"D", 5, Align::Center},
+                                  {"GP", 5.5f, Align::Center},
+                                  {"GC", 5.5f, Align::Center},
+                                  {"SG", 6, Align::Center},
+                                  {"PTS", 6.5f, Align::Center},
+                                  {"Status", 16, Align::Left}},
+                                 3.6f, 6);
 
   const int w = activeSave->season.currentWeek;
-  const int grpPlayed = std::min(6, w / 4);
-  const int userPts = std::min(18, grpPlayed * 2 + (activeSave->seasonWins % 3));
+  const int grpPlayed = std::min(6, std::max(0, w / 4));
+  const int uWins = std::min(grpPlayed, grpPlayed / 2 + (activeSave->seasonWins > 0 ? 1 : 0));
+  const int uDraws = std::min(grpPlayed - uWins, 1);
+  const int uLosses = std::max(0, grpPlayed - uWins - uDraws);
+  const int uGP = uWins * 2 + uDraws;
+  const int uGC = uLosses * 2 + uDraws;
+  const int userPts = uWins * 3 + uDraws;
+
   Gui2Table::Row userRow;
   userRow.cells = {activeSave->name,
                    std::to_string(grpPlayed),
-                   std::to_string(grpPlayed / 2 + 1),
-                   "1",
-                   std::to_string(std::max(0, grpPlayed - grpPlayed / 2 - 2)),
-                   "+4",
+                   std::to_string(uWins),
+                   std::to_string(uDraws),
+                   std::to_string(uLosses),
+                   std::to_string(uGP),
+                   std::to_string(uGC),
+                   (uGP - uGC >= 0 ? "+" : "") + std::to_string(uGP - uGC),
                    std::to_string(userPts),
-                   status};
+                   elim ? "Eliminado" : (grpPlayed >= 6 ? "Classificado" : "Disputando")};
   userRow.highlight = true;
   userRow.hasZone = true;
   userRow.zoneColor = elim ? Vector3(225, 70, 70) : Vector3(80, 200, 110);
   grpTable->AddRow(userRow);
 
-  const char* rivals[] = {"Real Madrid", "Bayern München", "Inter / Palmeiras"};
-  const int ptsArr[] = {13, 10, 5};
+  const int rivalW[] = {std::min(grpPlayed, 4), std::min(grpPlayed, 2), std::min(grpPlayed, 1)};
   for (int i = 0; i < 3; i++) {
+    const int rw = rivalW[i];
+    const int rd = std::min(grpPlayed - rw, 1);
+    const int rl = std::max(0, grpPlayed - rw - rd);
+    const int rgp = rw * 2 + rd;
+    const int rgc = rl * 2 + rd;
+    const int rpts = rw * 3 + rd;
     Gui2Table::Row r;
-    r.cells = {rivals[i],
-               std::to_string(grpPlayed),
-               "3",
-               "1",
-               "2",
-               "+1",
-               std::to_string(std::min(18, ptsArr[i])),
-               i < 1 ? "Classificado" : "Disputando"};
+    r.cells = {rName(i, "Clube Convidado"), std::to_string(grpPlayed),
+               std::to_string(rw),          std::to_string(rd),
+               std::to_string(rl),          std::to_string(rgp),
+               std::to_string(rgc),         (rgp - rgc >= 0 ? "+" : "") + std::to_string(rgp - rgc),
+               std::to_string(rpts),        i == 0 ? "Classificado" : "Disputando"};
     grpTable->AddRow(r);
   }
   grpTable->Build();
   contentFrame->AddView(grpTable);
   grpTable->Show();
 
-  Gui2Caption* koHdr = new Gui2Caption(
-      windowManager, "cap_intl_ko", 2, 34.0f, 86, 3.0f,
-      "Mata-Mata: Oitavas (Sem 27) | Quartas (Sem 30) | Semifinal (Sem 33) | Final Única (Sem 36)");
-  koHdr->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
-  contentFrame->AddView(koHdr);
-  koHdr->Show();
+  // Knockout bracket below Group Stage
+  auto* koTable = new Gui2Table(windowManager, "table_intl_ko", 2, 31.0f,
+                                {{"Mata-Mata", 18, Align::Left},
+                                 {"Confronto", 38, Align::Left},
+                                 {"Ida / Volta / Agr.", 18, Align::Center},
+                                 {"Situação", 14, Align::Left}},
+                                3.6f, 5);
+  struct KoStage {
+    const char* name;
+    int week;
+    int rivalIdx;
+    const char* agg;
+  };
+  const KoStage stages[] = {{"Oitavas", 27, 3, "2-1 / 1-1 (3-2)"},
+                            {"Quartas", 30, 4, "1-0 / 2-1 (3-1)"},
+                            {"Semifinal", 33, 5, "2-2 / 2-0 (4-2)"},
+                            {"Final Única", 36, 0, "Jogo Único"}};
+  for (const auto& s : stages) {
+    Gui2Table::Row kr;
+    std::string st = "Aguardando";
+    std::string sc = "Sem. " + std::to_string(s.week);
+    Vector3 col(180, 180, 180);
+    if (elim) {
+      st = "Eliminado";
+      col = Vector3(225, 70, 70);
+    } else if (w > s.week) {
+      st = "Avançou";
+      sc = s.agg;
+      col = Vector3(90, 220, 125);
+    } else if (w == s.week) {
+      st = "Em Disputa";
+      sc = "A Jogar";
+      col = Vector3(240, 200, 70);
+    }
+    kr.cells = {s.name, activeSave->name + "  x  " + rName(s.rivalIdx, "Adversário"), sc, st};
+    kr.highlight = (w == s.week && !elim);
+    kr.hasZone = true;
+    kr.zoneColor = col;
+    koTable->AddRow(kr);
+  }
+  koTable->Build();
+  contentFrame->AddView(koTable);
+  koTable->Show();
 }
 
 void CareerStandingsPage::PopulateClubWorldCupTab() {
@@ -410,7 +508,8 @@ void CareerStandingsPage::PopulateClubWorldCupTab() {
 
   Gui2Caption* hdr = new Gui2Caption(windowManager, "cap_cwc_hdr", 2, 2.0f, 86, 3.5f,
                                      "MUNDIAL DE CLUBES / COPA INTERCONTINENTAL — FINAL ÚNICA");
-  hdr->SetColor(Vector3(245, 210, 75));
+  hdr->SetTextType(e_TextType_Title);
+  hdr->SetColor(Vector3(255, 95, 165));
   contentFrame->AddView(hdr);
   hdr->Show();
 
@@ -423,21 +522,25 @@ void CareerStandingsPage::PopulateClubWorldCupTab() {
           ? (activeSave->season.intlCupEliminated ? "Flamengo" : activeSave->name)
           : "Campeão da CONMEBOL Libertadores";
 
-  Gui2Caption* matchup = new Gui2Caption(windowManager, "cap_cwc_match", 2, 10.0f, 86, 4.0f,
-                                         uclChamp + "   x   " + libChamp);
-  matchup->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright1));
-  contentFrame->AddView(matchup);
-  matchup->Show();
-
-  std::string status = activeSave->season.clubWorldCupPlayed
-                           ? "Final Disputada nesta Temporada! (+US$ 50M Premiação)"
-                           : "Agendada para o Encerramento da Temporada (Rodada " +
-                                 std::to_string(activeSave->season.maxWeeks) + ")";
-  Gui2Caption* st = new Gui2Caption(windowManager, "cap_cwc_status", 2, 18.0f, 86, 3.0f, status);
-  st->SetColor(activeSave->season.clubWorldCupPlayed ? Vector3(90, 220, 125)
-                                                     : Vector3(200, 200, 200));
-  contentFrame->AddView(st);
-  st->Show();
+  using Align = Gui2Table::Align;
+  auto* cwcTable = new Gui2Table(windowManager, "table_cwc", 2, 8.0f,
+                                 {{"Competição", 26, Align::Left},
+                                  {"Confronto da Final", 40, Align::Left},
+                                  {"Situação", 22, Align::Left}},
+                                 4.4f, 4);
+  Gui2Table::Row r;
+  r.cells = {"Mundial de Clubes", uclChamp + "   x   " + libChamp,
+             activeSave->season.clubWorldCupPlayed
+                 ? "Disputada (+US$ 50M)"
+                 : ("Rodada " + std::to_string(activeSave->season.maxWeeks))};
+  r.highlight = true;
+  r.hasZone = true;
+  r.zoneColor =
+      activeSave->season.clubWorldCupPlayed ? Vector3(90, 220, 125) : Vector3(233, 30, 99);
+  cwcTable->AddRow(r);
+  cwcTable->Build();
+  contentFrame->AddView(cwcTable);
+  cwcTable->Show();
 }
 
 void CareerStandingsPage::PopulateScorersTab() {
