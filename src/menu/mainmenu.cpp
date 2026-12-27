@@ -5,8 +5,10 @@
 #include <set>
 
 #include "../data/teamdata.hpp"
+#include "../hid/gamepad.hpp"
 #include "../league/leaguecode.hpp"
 #include "../main.hpp"
+#include "../managers/usereventmanager.hpp"
 #include "blunted.hpp"
 #include "career/career_database.hpp"
 #include "controllerselect.hpp"
@@ -98,10 +100,10 @@ IntroPage::IntroPage(Gui2WindowManager* windowManager, const Gui2PageData& pageD
   this->AddView(accentBar);
   accentBar->Show();
 
-  Gui2Caption* subtitle = new Gui2Caption(windowManager, "caption_intro_sub", 0, 45, 100, 3.8f,
-                                          "LEAGUE SOCCER  •  EDIÇÃO LENDAS");
-  subtitle->SetColor(Vector3(255, 195, 225));
-  subtitle->SetOutlineColor(Vector3(10, 30, 20));
+  Gui2Caption* subtitle =
+      new Gui2Caption(windowManager, "caption_intro_sub", 0, 45, 100, 3.8f, "EDIÇÃO LENDAS");
+  subtitle->SetColor(Vector3(255, 255, 255));
+  subtitle->SetOutlineColor(Vector3(11, 46, 30));
   subtitle->SetPosition(50.0f - subtitle->GetTextWidthPercent() * 0.5f, 45);
   this->AddView(subtitle);
   subtitle->Show();
@@ -211,125 +213,121 @@ void OutroPage::ProcessKeyboardEvent(KeyboardEvent* event) {
 
 MainMenuPage::MainMenuPage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData),
+      grid(nullptr),
+      m_tab(0),
       pageCreatedTime_ms(EnvironmentManager::GetInstance().GetTime_ms()),
       autoAdvanceTriggered(false) {
   // Back at the main menu, any career squad from an abandoned match is stale.
   ClearSquadOverride();
-  Gui2Frame* root = new Gui2Frame(windowManager, "frame_mm_root", 2, 3, 96, 94, true);
-  this->AddView(root);
-  root->Show();
-
-  Gui2Frame* titlePanel = new Gui2Frame(windowManager, "frame_mm_title", 4, 2, 38, 24, true);
-  constexpr float kLogoAspectRatio = 512.0f / 180.0f;
-  constexpr float kLogoHeight = 18.0f;
-  const float logoWidth = windowManager->GetWidthPercentForHeight(kLogoHeight, kLogoAspectRatio);
-  Gui2Image* title = new Gui2Image(windowManager, "image_main_title", 19.0f - logoWidth * 0.5f, 2,
-                                   logoWidth, kLogoHeight);
-  title->LoadImage("media/menu/main/title01.png");
-  titlePanel->AddView(title);
-  title->Show();
-  root->AddView(titlePanel);
-  titlePanel->Show();
-
-  Gui2Frame* navPanel = new Gui2Frame(windowManager, "frame_mm_nav", 4, 28, 38, 50, true);
-  grid = new Gui2Grid(windowManager, "grid_main", 2, 2, 34, 46);
-
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_start", 0, 0, 34, 5, TR("menu_quickmatch")));
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_league", 0, 0, 34, 5, TR("menu_leaguemode")));
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_career", 0, 0, 34, 5, TR("menu_careermode")));
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_settings", 0, 0, 34, 5, TR("menu_settings")));
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_credits", 0, 0, 34, 5, TR("menu_credits")));
-  buttons.push_back(
-      new Gui2Button(windowManager, "button_main_quit", 0, 0, 34, 5, TR("menu_quit")));
-
-  if (!IsReleaseVersion()) {
-    buttons.push_back(
-        new Gui2Button(windowManager, "button_main_import", 0, 0, 34, 5, TR("menu_import")));
+  if (pageData.properties && pageData.properties->Exists("mmTab")) {
+    m_tab = std::clamp(pageData.properties->GetInt("mmTab"), 0, 4);
   }
 
-  buttons.at(0)->sig_OnClick.connect([this](...) { GoControllerSelect(); });
-  buttons.at(1)->sig_OnClick.connect([this](...) { GoLeague(); });
-  buttons.at(2)->sig_OnClick.connect([this](...) { GoCareerMode(); });
-  buttons.at(3)->sig_OnClick.connect([this](...) { GoSettings(); });
-  buttons.at(4)->sig_OnClick.connect([this](...) { GoCredits(); });
-  if (!IsReleaseVersion()) {
-    buttons.at(5)->sig_OnClick.connect(std::bind(&MenuTask::QuitGame, GetMenuTask()));
-    buttons.at(6)->sig_OnClick.connect([this](...) { GoImportDB(); });
-  } else {
-    buttons.at(5)->sig_OnClick.connect([this](...) { GoOutro(); });
+  // Subtle dark emerald scrim over Pelé legends background for crisp card legibility
+  Gui2Image* bgScrim = new Gui2Image(windowManager, "image_mm_scrim", 0, 0, 100, 100);
+  int sx, sy, sw, sh;
+  windowManager->GetCoordinates(0, 0, 100, 100, sx, sy, sw, sh);
+  bgScrim->GetImage2D()->DrawRectangle(0, 0, sw, sh, Vector3(6, 22, 15), 115);
+  bgScrim->GetImage2D()->OnChange();
+  this->AddView(bgScrim);
+  bgScrim->Show();
+
+  // --- TOP BAR: "1970" Logo left + 5 Horizontal Spaced Tabs (L1/R1) ---
+  Gui2Frame* topBar = new Gui2Frame(windowManager, "frame_mm_topbar", 2, 2, 96, 10.5f, true);
+  this->AddView(topBar);
+  topBar->Show();
+
+  Gui2Caption* logo1970 =
+      new Gui2Caption(windowManager, "caption_mm_1970", 2.0f, 1.4f, 11.0f, 7.6f, "1970");
+  logo1970->SetTextType(e_TextType_Title);
+  logo1970->SetColor(Vector3(255, 255, 255));
+  logo1970->SetOutlineColor(Vector3(11, 46, 30));
+  topBar->AddView(logo1970);
+  logo1970->Show();
+
+  const char* tabLabels[5] = {"JOGAR", "CARREIRA", "TORNEIOS", "ELENCOS", "CONFIGURAÇÕES"};
+  for (int i = 0; i < 5; ++i) {
+    Gui2Button* tBtn = new Gui2Button(windowManager, "mm_tab_" + std::to_string(i),
+                                      15.0f + i * 16.0f, 2.4f, 15.0f, 5.6f, tabLabels[i]);
+    tBtn->SetCardStyle(true);
+    tBtn->SetToggleable(true);
+    tBtn->SetToggled(i == m_tab);
+    tBtn->sig_OnClick.connect([this, i](...) { SwitchTab(i); });
+    topBar->AddView(tBtn);
+    tBtn->Show();
   }
 
-  for (unsigned int i = 0; i < buttons.size(); i++) {
-    grid->AddView(buttons.at(i), i, 0);
-  }
-  grid->UpdateLayout(0.3, 0.3, 0.5, 0.5);
-
-  navPanel->AddView(grid);
-  grid->Show();
-  root->AddView(navPanel);
-  navPanel->Show();
-
-  Gui2Frame* infoPanel = new Gui2Frame(windowManager, "frame_mm_info", 46, 4, 50, 42, true);
+  // --- ASYMMETRIC FIFA 20 CARD GRID ---
+  // Left: 1 Large Vertical Card (35% x 68%)
+  // Right: Symmetric 2x2 Grid of Rectangular Cards (27% x 32.5% each)
   CareerDatabase::GetInstance().Initialize("user/career");
   CareerSave* activeSave = CareerDatabase::GetInstance().GetActiveSave();
 
-  if (activeSave) {
-    Gui2Caption* activeTitle = new Gui2Caption(windowManager, "caption_mm_active", 2, 2, 46, 3,
-                                               TR("mainmenu_resume_title"));
-    activeTitle->SetColor(windowManager->GetStyle()->GetColor(e_DecorationType_Bright2));
-    infoPanel->AddView(activeTitle);
-    activeTitle->Show();
+  auto makeCard = [&](const std::string& id, float x, float y, float w, float h,
+                      const std::string& label, const std::function<void()>& fn) {
+    Gui2Button* b = new Gui2Button(windowManager, id, x, y, w, h, label);
+    b->SetCardStyle(true);
+    b->sig_OnClick.connect([fn](...) { fn(); });
+    this->AddView(b);
+    b->Show();
+    buttons.push_back(b);
+    return b;
+  };
 
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_saveteam", 2, 8,
-                       TRF("mainmenu_save_team", {activeSave->name, activeSave->club.leagueName}));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_savemgr", 2, 12,
-                       TRF("mainmenu_save_manager", {activeSave->managerName}));
-    AddMainMenuCaption(
-        windowManager, infoPanel, "caption_mm_saveseason", 2, 16,
-        TRF("mainmenu_save_season", {std::to_string(activeSave->season.currentSeason),
-                                     std::to_string(activeSave->season.currentWeek)}));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_savedesc", 2, 22,
-                       TR("mainmenu_resume_hint"));
+  if (m_tab == 0) {
+    makeCard("mm_hero", 3.0f, 15.5f, 35.0f, 68.0f, "JOGO RÁPIDO  •  PARTIDA",
+             [this] { GoControllerSelect(); });
+    makeCard("mm_c1", 40.5f, 15.5f, 27.0f, 32.5f,
+             activeSave ? ("CONTINUAR CARREIRA: " + activeSave->name) : "MODO CARREIRA",
+             [this] { GoCareerMode(); });
+    makeCard("mm_c2", 70.0f, 15.5f, 27.0f, 32.5f, "COPAS & LIGAS", [this] { GoLeague(); });
+    makeCard("mm_c3", 40.5f, 51.0f, 27.0f, 32.5f, "CONFIGURAÇÕES", [this] { GoSettings(); });
+    makeCard("mm_c4", 70.0f, 51.0f, 27.0f, 32.5f, "CRÉDITOS  •  1970", [this] { GoCredits(); });
+  } else if (m_tab == 1) {
+    makeCard("mm_hero", 3.0f, 15.5f, 35.0f, 68.0f,
+             activeSave ? ("CARREIRA: " + activeSave->name) : "INICIAR MODO CARREIRA",
+             [this] { GoCareerMode(); });
+    makeCard("mm_c1", 40.5f, 15.5f, 27.0f, 32.5f, "JOGO RÁPIDO", [this] { GoControllerSelect(); });
+    makeCard("mm_c2", 70.0f, 15.5f, 27.0f, 32.5f, "COPAS & LIGAS", [this] { GoLeague(); });
+    makeCard("mm_c3", 40.5f, 51.0f, 27.0f, 32.5f, "CONFIGURAÇÕES", [this] { GoSettings(); });
+    makeCard("mm_c4", 70.0f, 51.0f, 27.0f, 32.5f, "SAIR DO JOGO",
+             [this] { GetMenuTask()->QuitGame(); });
+  } else if (m_tab == 2) {
+    makeCard("mm_hero", 3.0f, 15.5f, 35.0f, 68.0f, "COPAS & TORNEIOS OFICIAIS",
+             [this] { GoLeague(); });
+    makeCard("mm_c1", 40.5f, 15.5f, 27.0f, 32.5f, "JOGO RÁPIDO", [this] { GoControllerSelect(); });
+    makeCard("mm_c2", 70.0f, 15.5f, 27.0f, 32.5f, "MODO CARREIRA", [this] { GoCareerMode(); });
+    makeCard("mm_c3", 40.5f, 51.0f, 27.0f, 32.5f, "CONFIGURAÇÕES", [this] { GoSettings(); });
+    makeCard("mm_c4", 70.0f, 51.0f, 27.0f, 32.5f, "CRÉDITOS", [this] { GoCredits(); });
+  } else if (m_tab == 3) {
+    makeCard("mm_hero", 3.0f, 15.5f, 35.0f, 68.0f, "ELENCOS & CLUBES FC 27",
+             [this] { GoControllerSelect(); });
+    makeCard("mm_c1", 40.5f, 15.5f, 27.0f, 32.5f, "MODO CARREIRA", [this] { GoCareerMode(); });
+    makeCard("mm_c2", 70.0f, 15.5f, 27.0f, 32.5f, "COPAS & LIGAS", [this] { GoLeague(); });
+    makeCard("mm_c3", 40.5f, 51.0f, 27.0f, 32.5f, "CONFIGURAÇÕES", [this] { GoSettings(); });
+    makeCard("mm_c4", 70.0f, 51.0f, 27.0f, 32.5f, "CRÉDITOS", [this] { GoCredits(); });
   } else {
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_welcome", 2, 3, "League Soccer");
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_tagline_1", 6, 2.2f,
-                       TR("mainmenu_tagline_1"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_tagline_2", 9, 2.2f,
-                       TR("mainmenu_tagline_2"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_modes_quick", 14, 2.3f,
-                       TR("mainmenu_mode_quick"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_modes_league", 18, 2.3f,
-                       TR("mainmenu_mode_league"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_modes_career", 22, 2.2f,
-                       TR("mainmenu_mode_career"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_hint_1", 28, 2.2f,
-                       TR("mainmenu_hint_nav"));
-    AddMainMenuCaption(windowManager, infoPanel, "caption_mm_hint_2", 31, 2.2f,
-                       TR("mainmenu_hint_select"));
+    makeCard("mm_hero", 3.0f, 15.5f, 35.0f, 68.0f, "CONFIGURAÇÕES & CONTROLES",
+             [this] { GoSettings(); });
+    makeCard("mm_c1", 40.5f, 15.5f, 27.0f, 32.5f, "JOGO RÁPIDO", [this] { GoControllerSelect(); });
+    makeCard("mm_c2", 70.0f, 15.5f, 27.0f, 32.5f, "MODO CARREIRA", [this] { GoCareerMode(); });
+    makeCard("mm_c3", 40.5f, 51.0f, 27.0f, 32.5f, "CRÉDITOS", [this] { GoCredits(); });
+    makeCard("mm_c4", 70.0f, 51.0f, 27.0f, 32.5f, "SAIR DO JOGO",
+             [this] { GetMenuTask()->QuitGame(); });
   }
-  root->AddView(infoPanel);
-  infoPanel->Show();
 
-  Gui2Frame* tipsPanel = new Gui2Frame(windowManager, "frame_mm_tips", 46, 50, 50, 34, true);
-  AddMainMenuCaption(windowManager, tipsPanel, "caption_mm_tips_title", 2, 2,
-                     TR("mainmenu_tips_title"));
-  AddMainMenuCaption(windowManager, tipsPanel, "caption_mm_tips_supercancel", 6, 2.2f,
-                     TR("mainmenu_tips_supercancel"));
-  AddMainMenuCaption(windowManager, tipsPanel, "caption_mm_tips_fakeshot", 10, 2.2f,
-                     TR("mainmenu_tips_fakeshot"));
-  AddMainMenuCaption(windowManager, tipsPanel, "caption_mm_tips_condition", 14, 2.2f,
-                     TR("mainmenu_tips_condition"));
-  AddMainMenuCaption(windowManager, tipsPanel, "caption_mm_tips_chip", 18, 2.2f,
-                     TR("mainmenu_tips_chip"));
-  root->AddView(tipsPanel);
-  tipsPanel->Show();
+  // --- FOOTER BAR ---
+  Gui2Frame* footer = new Gui2Frame(windowManager, "frame_mm_footer", 2, 87.5f, 96, 8.5f, true);
+  this->AddView(footer);
+  footer->Show();
+  Gui2Caption* legend =
+      new Gui2Caption(windowManager, "caption_mm_legend", 2, 2.4f, 92, 3.2f,
+                      "L1 / R1 Alternar Aba   |   X / A Confirmar   |   O / B Voltar   |   1970");
+  legend->SetColor(Vector3(255, 255, 255));
+  footer->AddView(legend);
+  legend->Show();
 
-  int selectedButtonID = pageData.properties->GetInt("selectedButtonID");
+  int selectedButtonID = pageData.properties ? pageData.properties->GetInt("selectedButtonID") : 0;
   selectedButtonID = clamp(selectedButtonID, 0, (signed int)buttons.size() - 1);
   buttons.at(selectedButtonID)->SetFocus();
 
@@ -337,6 +335,38 @@ MainMenuPage::MainMenuPage(Gui2WindowManager* windowManager, const Gui2PageData&
 }
 
 MainMenuPage::~MainMenuPage() {}
+
+void MainMenuPage::SwitchTab(int tab) {
+  Properties props;
+  props.Set("mmTab", std::to_string(std::clamp(tab, 0, 4)));
+  CreatePage((int)e_PageID_MainMenu, props);
+}
+
+void MainMenuPage::ProcessJoystickEvent(JoystickEvent* event) {
+  const std::vector<IHIDevice*>& controllers = GetControllers();
+  for (unsigned int c = 0; c < controllers.size(); c++) {
+    if (controllers.at(c)->GetDeviceType() == e_HIDeviceType_Gamepad) {
+      HIDGamepad* gamepad = static_cast<HIDGamepad*>(controllers.at(c));
+      int joyID = gamepad->GetGamepadID();
+      SDL_GameController* gc = UserEventManager::GetInstance().GetGameController(joyID);
+      const bool l1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) != 0)
+             : event->GetButton(joyID, 4);
+      const bool r1 =
+          gc ? (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0)
+             : event->GetButton(joyID, 5);
+      if (l1) {
+        SwitchTab((m_tab + 4) % 5);
+        return;
+      }
+      if (r1) {
+        SwitchTab((m_tab + 1) % 5);
+        return;
+      }
+    }
+  }
+  Gui2Page::ProcessJoystickEvent(event);
+}
 
 void MainMenuPage::Process() {
   Gui2Page::Process();

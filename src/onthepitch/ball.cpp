@@ -483,7 +483,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
       swerveAmount = pow(std::sin(swerveAmount * pi * 0.94f), 2.6f);
       Vector3 adaptedMomentumPredict = momentumPredict.GetNormalized(0) * swerveAmount * 30.0f;
 
-      Vector3 swerve = adaptedMomentumPredict.GetCrossProduct(-rotVec) * 1.0;
+      Vector3 swerve = adaptedMomentumPredict.GetCrossProduct(-rotVec) * 1.45f;
 
       momentumPredict += swerve * timeStep;
     }

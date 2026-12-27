@@ -473,8 +473,7 @@ bool OpenGLRenderer3D::CreateContext(int width, int height, int bpp, bool fullsc
 
   // #endif
 
-  window = SDL_CreateWindow("League Soccer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width,
-                            height,
+  window = SDL_CreateWindow("1970", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
                             SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_SHOWN |
                                 (fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
   if (!window) {
@@ -483,7 +482,7 @@ bool OpenGLRenderer3D::CreateContext(int width, int height, int bpp, bool fullsc
     return false;
   }
   SDL_RaiseWindow(window);
-  SDL_SetWindowTitle(window, "League Soccer");
+  SDL_SetWindowTitle(window, "1970");
 
   context = SDL_GL_CreateContext(window);
   if (!context) {

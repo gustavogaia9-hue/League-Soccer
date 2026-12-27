@@ -62,15 +62,20 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
 
   // cancels
 
-  // shot cancel / fake shot
-  if (actionMode == 2 &&
-      (actionButton == e_ButtonFunction_Shot || actionButton == e_ButtonFunction_HighPass) &&
-      hid->GetButton(e_ButtonFunction_ShortPass) && !match->IsInSetPiece()) {
+  // shot cancel / fake shot (handles both buffered shot and quick Shot -> Pass tap within 260ms)
+  const bool bufferedFakeShot = (actionMode == 2 && (actionButton == e_ButtonFunction_Shot ||
+                                                     actionButton == e_ButtonFunction_HighPass));
+  const bool quickTapFakeShot =
+      (lastShotCommandTime_ms > 0 && match->GetActualTime_ms() - lastShotCommandTime_ms <= 260 &&
+       !hid->GetPreviousButtonState(e_ButtonFunction_ShortPass));
+  if ((bufferedFakeShot || quickTapFakeShot) && hid->GetButton(e_ButtonFunction_ShortPass) &&
+      !match->IsInSetPiece()) {
     actionMode = 0;
     gauge_ms = 0;
     actionBufferTime_ms = 0;
+    lastShotCommandTime_ms = 0;
 
-    // Classic PES Fake Shot: immediately trigger a sharp cut in the stick direction if on the ball
+    // Fake Shot: immediately trigger a sharp cut in the stick direction if on the ball
     if (CastPlayer()->HasPossession() || match->GetDesignatedPossessionPlayer() == CastPlayer()) {
       PlayerCommand fakeShotCut;
       fakeShotCut.desiredFunctionType = e_FunctionType_BallControl;
@@ -171,11 +176,14 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
 
       } else if (actionButton == e_ButtonFunction_LongPass) {
         PlayerCommand command;
-        command.desiredFunctionType = e_FunctionType_LongPass;
+        // L1 + Triangle (LB + Y): Lob Through Ball (aerial pass into space)
+        const bool lobThrough = hid->GetButton(e_ButtonFunction_Switch);
+        command.desiredFunctionType =
+            lobThrough ? e_FunctionType_HighPass : e_FunctionType_LongPass;
         command.useDesiredMovement = false;
         command.useDesiredLookAt = false;
 
-        float inputPower = clamp(pow(gaugeFactor, 0.65f), 0.01f, 1.0f);
+        float inputPower = clamp(pow(gaugeFactor, lobThrough ? 0.58f : 0.65f), 0.01f, 1.0f);
         command.touchInfo.inputDirection = inputDirection;
         command.touchInfo.inputPower = inputPower;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal(
@@ -210,6 +218,7 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
         commandQueue.push_back(command);
 
       } else if (actionButton == e_ButtonFunction_Shot) {
+        lastShotCommandTime_ms = match->GetActualTime_ms();
         PlayerCommand command;
         command.desiredFunctionType = e_FunctionType_Shot;
         command.useDesiredMovement = false;
@@ -253,6 +262,7 @@ void HumanController::RequestCommand(PlayerCommandQueue& commandQueue) {
       }
 
       if (actionButton == e_ButtonFunction_TeamPressure) {
+        _InterfereCommand(commandQueue, true);
         team->GetController()->ApplyTeamPressure();
       }
 

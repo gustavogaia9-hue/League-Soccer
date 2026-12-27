@@ -30,8 +30,7 @@ bool MenuSmokeControllerDisconnectEnabled() {
 
 GamePage::GamePage(Gui2WindowManager* windowManager, const Gui2PageData& pageData)
     : Gui2Page(windowManager, pageData), match(0), matchReadyTime_ms(0), autoQuitTriggered(false) {
-  Gui2Caption* betaSign =
-      new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "League-Soccer v0.4.0");
+  Gui2Caption* betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "1970");
   betaSign->SetColor(Vector3(180, 180, 180));
   betaSign->SetTransparency(0.65f);
   this->AddView(betaSign);

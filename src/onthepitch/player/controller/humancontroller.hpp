@@ -51,6 +51,7 @@ protected:
 
   SprintTap sprintTap;
   SwitchModifierTracker switchModifier;
+  unsigned long lastShotCommandTime_ms = 0;
 
   // stuff to keep track of analog stick (or keys even) so that we can use a direction once it's
   // been pointed in for a while, instead of directly

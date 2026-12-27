@@ -69,7 +69,9 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font* defaultFont,
     }
   };
 
-  titleFont = TTF_OpenFont("media/fonts/oswald/Oswald-Bold.ttf", 52);
+  titleFont = TTF_OpenFont("media/fonts/bebas/BebasNeue-Regular.ttf", 96);
+  if (!titleFont)
+    titleFont = TTF_OpenFont("media/fonts/oswald/Oswald-Bold.ttf", 96);
 
   style->SetFont(e_TextType_Default, defaultFont);
   style->SetFont(e_TextType_DefaultOutline, defaultOutlineFont);
@@ -77,12 +79,12 @@ MenuTask::MenuTask(float aspectRatio, float margin, TTF_Font* defaultFont,
   style->SetFont(e_TextType_Title, titleFont ? titleFont : defaultFont);
   style->SetFont(e_TextType_ToolTip, defaultFont);
 
-  // Modern Pink, White, and Emerald Green Theme
-  style->SetColor(e_DecorationType_Dark1, Vector3(10, 38, 26));       // Deep emerald green (panels)
-  style->SetColor(e_DecorationType_Dark2, Vector3(24, 72, 48));       // Emerald border / inactive
-  style->SetColor(e_DecorationType_Bright1, Vector3(255, 255, 255));  // Pure crisp white (text)
-  style->SetColor(e_DecorationType_Bright2, Vector3(255, 95, 165));   // Vibrant pink (focus/hover)
-  style->SetColor(e_DecorationType_Toggled, Vector3(235, 55, 135));   // Magenta pink (active)
+  // High-contrast FIFA 20 Pink (#E91E63), Pure White (#FFFFFF), and Dark Emerald Green (#0B4F32)
+  style->SetColor(e_DecorationType_Dark1, Vector3(11, 46, 30));       // Deep emerald overlay
+  style->SetColor(e_DecorationType_Dark2, Vector3(11, 79, 50));       // Dark green (#0B4F32)
+  style->SetColor(e_DecorationType_Bright1, Vector3(255, 255, 255));  // Pure crisp white (#FFFFFF)
+  style->SetColor(e_DecorationType_Bright2, Vector3(233, 30, 99));    // Vibrant pink (#E91E63)
+  style->SetColor(e_DecorationType_Toggled, Vector3(233, 30, 99));    // Vibrant pink (#E91E63)
 
   windowManager->SetTimeStep_ms(10);
 

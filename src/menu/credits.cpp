@@ -59,8 +59,8 @@ CreditsPage::~CreditsPage() {}
 
 void CreditsPage::InitCreditsContents() {
   AddCredit("PROPERLY DECENT presents");
-  AddHeader("LEAGUE SOCCER");
-  AddSubHeader("Gameplay Football engine");
+  AddHeader("1970");
+  AddSubHeader("Edição Lendas");
   AddWhitespace();
   AddWhitespace();
 

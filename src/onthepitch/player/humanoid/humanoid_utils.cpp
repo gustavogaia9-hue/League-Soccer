@@ -649,7 +649,7 @@ Vector3 GetShotVector(Match* match, Player* player, const Vector3& nextStartPos,
                  : (amount * 1.7f);
   }
   shot.Rotate2D(amount * (0.4f + 0.6f * NormalizedClamp(shot.GetLength(), 0.0f, 70.0f)));
-  float finesseCurveGain = (shotStyle == ShotStyle::Finesse) ? 1.6f : 1.0f;
+  float finesseCurveGain = (shotStyle == ShotStyle::Finesse) ? 2.2f : 1.0f;
   zRot = (amount * -420 * finesseCurveGain) + (random(-20, 20) * plannedCurveFactor);
 
   // SetRedDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);

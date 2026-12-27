@@ -99,11 +99,14 @@ public:
   // XX void Import_ProcessAgeValueStats();
 
   virtual void ProcessWindowingEvent(WindowingEvent* event);
+  virtual void ProcessJoystickEvent(JoystickEvent* event) override;
+  void SwitchTab(int tab);
 
 protected:
   Gui2Grid* grid;
 
   std::vector<Gui2Button*> buttons;
+  int m_tab = 0;
 
   std::map<int, std::vector<int>> ageValues;
   std::map<int, float> averageStatPerAge;

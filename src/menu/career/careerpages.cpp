@@ -820,13 +820,9 @@ CareerHubPage::CareerHubPage(Gui2WindowManager* windowManager, const Gui2PageDat
   int actRow = 0;
   Gui2Button* primaryBtn = nullptr;
   auto addAct = [&](const std::string& id, const std::string& label,
-                    const std::function<void()>& fn, bool highlight = false) {
+                    const std::function<void()>& fn, bool /*highlight*/ = false) {
     auto* b = new Gui2Button(windowManager, id, 0, 0, 54, 4.6f, label);
     b->SetCardStyle(true);
-    if (highlight) {
-      b->SetToggleable(true);
-      b->SetToggled(true);
-    }
     b->sig_OnClick.connect([fn](...) { fn(); });
     actions->AddView(b, actRow++, 0);
     if (!primaryBtn)

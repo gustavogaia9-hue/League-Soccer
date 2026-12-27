@@ -65,31 +65,41 @@ void Gui2Button::Redraw() {
   windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
 
   if (cardStyle) {
-    const bool selected = active && (IsFocussed() || (toggleable && toggled));
+    const bool focused = active && IsFocussed();
+    const bool activeTab = active && (toggleable && toggled);
     if (!active) {
-      image->DrawRectangle(0, 0, w, h, Vector3(220, 228, 223), 180);
+      image->DrawRectangle(0, 0, w, h, Vector3(225, 232, 228), 200);
       image->DrawRectangle(0, 0, w, 2, Vector3(160, 175, 166), 220);
-      captionView->SetColor(Vector3(90, 115, 100));
-      captionView->SetOutlineColor(Vector3(220, 228, 223));
-    } else if (selected) {
-      const Vector3 pinkFill(236, 48, 132);
-      const Vector3 pinkRim(255, 210, 232);
-      image->DrawRectangle(0, 0, w, h, pinkFill, 255);
-      image->DrawRectangle(0, 0, w, 3, pinkRim, 255);
-      image->DrawRectangle(0, h - 3, w, 3, pinkRim, 255);
-      image->DrawRectangle(0, 0, 3, h, pinkRim, 255);
-      image->DrawRectangle(w - 3, 0, 3, h, pinkRim, 255);
+      captionView->SetColor(Vector3(100, 125, 112));
+      captionView->SetOutlineColor(Vector3(225, 232, 228));
+    } else if (focused) {
+      // ONLY the currently focused card is Vibrant Pink (#E91E63) with Pure White text & drop
+      // shadow
+      const Vector3 shadowCol(6, 20, 14);
+      const Vector3 pinkFill(233, 30, 99);
+      const Vector3 whiteRim(255, 255, 255);
+      image->DrawRectangle(0, 0, w, h, shadowCol, 180);
+      image->DrawRectangle(0, 0, std::max(1, w - 3), std::max(1, h - 3), pinkFill, 255);
+      image->DrawRectangle(0, 0, std::max(1, w - 3), 3, whiteRim, 255);
+      image->DrawRectangle(0, std::max(0, h - 6), std::max(1, w - 3), 3, whiteRim, 255);
+      image->DrawRectangle(0, 0, 3, std::max(1, h - 3), whiteRim, 255);
+      image->DrawRectangle(std::max(0, w - 6), 0, 3, std::max(1, h - 3), whiteRim, 255);
       captionView->SetColor(Vector3(255, 255, 255));
-      captionView->SetOutlineColor(Vector3(115, 12, 58));
+      captionView->SetOutlineColor(Vector3(120, 10, 48));
     } else {
-      const Vector3 whiteFill(248, 251, 249);
-      const Vector3 greenBorder(20, 88, 52);
-      const Vector3 greenText(12, 54, 32);
-      image->DrawRectangle(0, 0, w, h, whiteFill, 245);
-      image->DrawRectangle(0, 0, w, 2, greenBorder, 230);
-      image->DrawRectangle(0, h - 2, w, 2, greenBorder, 230);
-      image->DrawRectangle(0, 0, 2, h, greenBorder, 230);
-      image->DrawRectangle(w - 2, 0, 2, h, greenBorder, 230);
+      // Unfocused cards: Clean White (#FFFFFF) with Dark Green (#0B4F32) text
+      const Vector3 whiteFill(255, 255, 255);
+      const Vector3 greenText(11, 79, 50);
+      const Vector3 subtleBorder(205, 222, 212);
+      image->DrawRectangle(0, 0, w, h, whiteFill, 250);
+      image->DrawRectangle(0, 0, w, 2, subtleBorder, 255);
+      image->DrawRectangle(0, h - 2, w, 2, subtleBorder, 255);
+      image->DrawRectangle(0, 0, 2, h, subtleBorder, 255);
+      image->DrawRectangle(w - 2, 0, 2, h, subtleBorder, 255);
+      if (activeTab) {
+        // Active tab indicator bar in pink without turning the whole card pink
+        image->DrawRectangle(0, std::max(0, h - 5), w, 5, Vector3(233, 30, 99), 255);
+      }
       captionView->SetColor(greenText);
       captionView->SetOutlineColor(whiteFill);
     }
